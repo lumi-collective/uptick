@@ -18,9 +18,8 @@ computer (on macOS: xcode-select --install; on Windows: winget install -e --id P
 python.org with its py launcher). In a terminal on macOS it is used daily. On Windows, with Uptick 0.2.0, the pane,
 the confirm step, one skill update from the pane, Update all, the claude -p report and the vulnerability scan
 worked in a terminal; Homebrew is not available there. On Linux its tests pass in CI; it has not been tried in a session.
-In the local session of the desktop app the pane and the line above the prompt draw, but /uptick does not run
-there; a new session checks on its own when no check has fetched for a day, and the line's Show button opens
-the pane. It does not work on claude.ai on the web or on mobile, or in Cowork.
+In the local session of the desktop app and in the VS Code extension, the line above the prompt, /uptick and the
+pane worked. An update from the pane is not tried there yet. It does not work on claude.ai on the web or on mobile, or in Cowork.
 
 ## What it runs, and when
 
@@ -118,7 +117,9 @@ file; an update row shows only a count and a level.
 ## What its hooks do
 
 On session start it registers /uptick and reads the cache, starts a check in the background when the last
-one is more than a day old or no check has fetched for a day, then reads the cache again every 15 minutes. It adds
+one is more than a day old or no check has fetched for a day, then reads the cache again every 15 minutes. The
+desktop app and VS Code attach just after the start, and then it does the same. A session with nothing to draw on,
+such as claude -p, skips all of this but the /uptick command. It adds
 nothing to the conversation. It answers /uptick with one line, saying when a fresh check is running; claude -p
 gets the full report. It passes every other command on untouched. It notes when its own pane is closed,
 and it draws its pane and its line above the prompt, which stays while Claude works.

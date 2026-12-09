@@ -54,11 +54,12 @@ const isRunning = (run: Run | null) => run !== null && run.endedAt === undefined
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 // One load's configuration and session facts. A reload starts a fresh module, and runs register and
-// session.start again; until session.start says otherwise, the read-only (headless) path applies.
-const config: { options: PluginOptions; kinds: string[]; isInteractive: boolean; isWindows: boolean } = {
+// session.start again; until session.start or an attach finds a surface that draws, the read-only (headless) path
+// applies.
+const config: { options: PluginOptions; kinds: string[]; hasSurface: boolean; isWindows: boolean } = {
   options: {},
   kinds: [],
-  isInteractive: false,
+  hasSurface: false,
   isWindows: false,
 }
 let ticker: Timer | undefined
@@ -196,8 +197,8 @@ async function startCheck($: Engine, isFetch: boolean) {
   }
 }
 
-// The list is ready without /uptick, which the desktop app cannot run: a session start checks, with a fetch, when
-// there is no result or no fetch for a day (a result over a day old means that too: every check rewrites it). Only
+// The list is ready without /uptick: a session start (or the attach of the desktop app or VS Code) checks, with
+// a fetch, when there is no result or no fetch for a day (a result over a day old means that too: every check rewrites it). Only
 // the pane and the band show it, never the conversation.
 async function checkIfDue($: Engine, cached: CheckResult | null) {
   const now = await $.clock.now()
@@ -855,7 +856,6 @@ async function bandRow($: Engine, e: RenderInput<'AbovePrompt'>) {
 }
 
 async function onSessionStart($: Engine, e: Args<'session.start'>, next: Next<'session.start'>) {
-  config.isInteractive = e.isInteractive
   // A reload (or a /config change) drops the old module's work in flight while $.state keeps its marks:
   // clear them, or the pane would wait on a check or a run that no longer exists.
   const reloadedAt = await $.clock.now()
@@ -887,26 +887,45 @@ async function onSessionStart($: Engine, e: Args<'session.start'>, next: Next<'s
   } catch (err) {
     $.ui.log(`uptick: environment not read: ${message(err)}`, { to: 'debug' })
   }
-  if (config.isInteractive) {
-    try {
-      const cached = await readCache($)
-      if (cached) await publish($, cached)
-      const hidden = await $.store.get('hiddenFor')
-      if (typeof hidden === 'string') await update($, hiddenA, () => hidden)
-      await checkIfDue($, cached)
-    } catch (err) {
-      $.ui.log(`uptick: cache not read: ${message(err)}`, { to: 'debug' })
-    }
-    cacheTimer?.cancel()
-    cacheTimer = $.clock.every(FIFTEEN_MINUTES, () => inBackground(refreshFromCache($)))
+  // A terminal session has its surface from the start. The desktop app and VS Code start through the SDK with
+  // none and attach a moment later (onAttach); a reload finds them attached already. Never set back to false:
+  // an attach may land while this start still waits.
+  const surfaces = await $.session.surfaces()
+  if (surfaces.length > 0) {
+    config.hasSurface = true
+    await startDrawing($)
   }
   return next(e)
+}
+
+// The first surface to attach after a start that drew nowhere turns the band and the pane on.
+async function onAttach($: Engine, e: Args<'session.attach'>, next: Next<'session.attach'>) {
+  if (!config.hasSurface) {
+    config.hasSurface = true
+    await startDrawing($)
+  }
+  return next(e)
+}
+
+/** The cached list for the band, the check when one is due, and the cache followed while the session runs. */
+async function startDrawing($: Engine) {
+  try {
+    const cached = await readCache($)
+    if (cached) await publish($, cached)
+    const hidden = await $.store.get('hiddenFor')
+    if (typeof hidden === 'string') await update($, hiddenA, () => hidden)
+    await checkIfDue($, cached)
+  } catch (err) {
+    $.ui.log(`uptick: cache not read: ${message(err)}`, { to: 'debug' })
+  }
+  cacheTimer?.cancel()
+  cacheTimer = $.clock.every(FIFTEEN_MINUTES, () => inBackground(refreshFromCache($)))
 }
 
 // Answers /uptick only: any other command passes on untouched.
 async function onCommandRun($: Engine, e: Args<'command.run'>, next: Next<'command.run'>) {
   if (e.command !== COMMAND) return next(e)
-  if (!config.isInteractive) {
+  if (!config.hasSurface) {
     // Headless: a read-only report, nothing is ever run.
     const out = await runChecker($, false)
     if ('error' in out) return { text: `${TITLE}: check failed: ${out.error.text}\n  ${out.error.hint}`, exitCode: 1 }
@@ -962,6 +981,7 @@ export const register: Register = (on, options) => {
   config.options = options
   config.kinds = parseKinds(options.kinds)
   on('session.start', onSessionStart)
+  on('session.attach', onAttach)
   on('command.run', { command: COMMAND }, onCommandRun)
   on('ui.close', onClose)
   on('ui.render', { component: 'AbovePrompt' }, onBand)

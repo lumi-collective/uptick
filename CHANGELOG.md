@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The desktop app and the VS Code extension now show the line above the prompt and the pane. There, `/uptick`
+  opens the pane, and a new session checks on its own when no check has fetched for a day. Before, both showed
+  the text report of `claude -p` and nothing above the prompt. Uptick now draws wherever a surface is attached,
+  not only in a session started at a terminal.
 - On Windows, a `winget` kind, off by default: add `winget` to `kinds`. The check runs
   `winget upgrade --disable-interactivity` and reads its table by its layout, one header word per column; a
   header it cannot split (Korean, for one) is a problem row. A confirmed update runs

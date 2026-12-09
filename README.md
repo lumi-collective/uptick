@@ -116,7 +116,7 @@ the skills CLI's own.
 **Runs to check, installing nothing:** the checker, `plugin/checker/check_updates.py`, with `python3` (on Windows,
 `py -3`): when the pane opens, on Check now, after each run of confirmed updates and after a Skip, for
 `claude -p "/uptick"`, and at a session start when the last check is more than a day old or no check has fetched for
-a day. It asks `claude`, `npm`, `gh`, `brew`, with `uv` in `kinds`
+a day. In the desktop app and VS Code, the session start check comes when the app attaches, just after the start. It asks `claude`, `npm`, `gh`, `brew`, with `uv` in `kinds`
 `uv tool list --outdated --show-version-specifiers --color never` and, with `winget` in `kinds` on Windows,
 `winget upgrade --disable-interactivity` for installed and latest versions, and runs your `checkCommand` if set.
 With `vulns` in `kinds`, once a day per target (an hour after a failed scan), it runs
@@ -175,8 +175,8 @@ folders, before `PATH`, runs the checker with `--fetch` unless you pass `--no-fe
 | macOS, terminal | used daily |
 | Windows, terminal | tried with Uptick 0.2.0 in a non-admin session: the pane, the confirm step, one skill update (its hash changed in the lock file), `claude -p "/uptick"`, and the vulnerability scan with osv-scanner 2.7.0 from winget worked. So did Update all, with 17 skills and one plugin. No Homebrew |
 | Linux | the tests pass in CI; not tried in a session. No casks |
-| Desktop app | the pane and the line above the prompt draw, but `/uptick` does not run there; a new session checks on its own when no check has fetched for a day, and the line's **Show** opens the pane |
-| VS Code extension | untested |
+| Desktop app | tried in the local session with the Claude app 18.57950: the line above the prompt, `/uptick` and the pane worked. An update from the pane is not tried yet |
+| VS Code extension | tried with extension 2.1.332: the same as in the desktop app. An update from the pane is not tried yet. In VS Code's terminal, Uptick runs as in any terminal |
 | claude.ai (web, mobile) and Cowork | not supported: the plugin does not install there |
 
 Use Claude Code from the stable channel or newer. CI runs 9 jobs: the checker

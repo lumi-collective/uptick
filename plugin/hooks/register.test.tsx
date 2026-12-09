@@ -9,7 +9,7 @@ const HOME = '/home/test'
 const WIN_HOME = 'C:\\Users\\test'
 const CACHE = `${HOME}/.cache/uptick/last.json`
 const NOW = Date.parse('2026-10-21T08:00:00Z')
-const SURFACES = ['terminal', 'desktop'] as const
+const SURFACES = ['terminal', 'desktop', 'vscode'] as const
 
 // Synthetic data only.
 const RESULT = {
@@ -70,6 +70,10 @@ type World = {
   toasts: string[]
 }
 
+// The roster of attached surfaces, which the engine keeps and the test kit does not. A terminal session has the
+// terminal from its start; the desktop app and VS Code start through the SDK with none and attach a moment later.
+let surfaces: string[] = []
+
 /** The engine beneath the mod: a cache file, a checker, panes. No real command ever runs. */
 function world(
   on: On,
@@ -90,6 +94,7 @@ function world(
   const clock = mock.clock(on, { now: NOW })
   mock.store(on)
   const w: World = { cache, allowUpdates: false, ran: [], cwds: [], inits: [], opened: 0, openArgs: [], isShown: true, registered: [], filled: [], commands: [], updates: () => w.ran.filter(isUpdate), isEnvGone: false, files, written: [], writeDeny: '', toasts: [] }
+  surfaces = []
   on('env.get', (_, e) => (w.isEnvGone ? { deny: 'environment gone' } : { value: env[e.name] }))
   // The engine hands fs.read and fs.write the host's absolute path: on Windows with a drive letter and backslashes.
   const posix = (path: string) => path.replace(/^[A-Za-z]:/, '').replace(/\\/g, '/')
@@ -133,6 +138,11 @@ function world(
     return { value: undefined }
   })
   on('session.start', (_, e) => ({ cwd: e.cwd }))
+  on('session.surfaces', () => ({ value: [...surfaces] }))
+  on('session.attach', (_, e) => {
+    if (!surfaces.includes(e.surface)) surfaces.push(e.surface)
+    return { clientId: e.clientId }
+  })
   on('process.run', async (_, e) => {
     const argv = [...e.argv]
     w.ran.push(argv)
@@ -156,8 +166,10 @@ function world(
   return { clock, w }
 }
 
-const start = ($: Engine, isInteractive = true) =>
-  $.session.start({ cwd: '/', surface: isInteractive ? 'terminal' : null, isInteractive })
+const start = ($: Engine, isInteractive = true) => {
+  if (isInteractive && !surfaces.includes('terminal')) surfaces.push('terminal')
+  return $.session.start({ cwd: '/', surface: isInteractive ? 'terminal' : null, isInteractive })
+}
 
 const runCommand = ($: Engine) =>
   $.command.run({ command: 'uptick', args: '', origin: { kind: 'composer' }, presentation: { isFullscreen: true, columns: 140 } })
@@ -1410,6 +1422,52 @@ test('at start: a result over a day old is checked again, and claude -p never ch
   await start($)
   await clock.settle()
   expect(w.ran).toHaveLength(1)
+})
+
+// Measured in the desktop app and the VS Code extension: the session starts with isInteractive false and no
+// surface, and the app attaches within a second; from then on the band and the pane draw there.
+for (const surface of ['desktop', 'vscode'] as const) {
+  test(`${surface}: once the app attaches, the band shows, the start check runs, and /uptick opens the pane`, async ($, on) => {
+    const { clock, w } = world(on, { cache: null })
+    await start($, false)
+    await clock.settle()
+    expect(w.ran).toHaveLength(0)
+    await $.session.attach({ surface, clientId: `${surface}-1` })
+    await clock.settle()
+    expect(w.ran).toHaveLength(1)
+    expect(w.ran[0]).toContain('--fetch')
+    const ui = await $.ui.mount({ ...band(), surface })
+    expect((await ui.find({ type: 'Text', text: /tool update/ }))?.text).toMatch(/^↑ 3 tool updates/)
+    await ui.unmount()
+    const reply = await runCommand($)
+    expect(reply.text).toMatch(/the list is in the pane$/)
+    expect(w.opened).toBe(1)
+    await clock.settle()
+  })
+}
+
+test('a reload in the desktop app: the start finds the app attached already, and /uptick still opens the pane', async ($, on) => {
+  const { clock, w } = world(on)
+  // A reload loads a fresh module and runs session.start again; no attach follows, the app is attached already.
+  surfaces.push('desktop')
+  await start($, false)
+  await clock.settle()
+  const reply = await runCommand($)
+  expect(reply.text).toMatch(/the list is in the pane$/)
+  expect(w.opened).toBe(1)
+  await clock.settle()
+})
+
+test('an attach that lands while the start still reads the surfaces is not undone by it', async ($, on) => {
+  const { clock, w } = world(on, { cache: null })
+  const attached = $.session.attach({ surface: 'desktop', clientId: 'desktop-1' })
+  const started = start($, false)
+  await Promise.all([attached, started])
+  await clock.settle()
+  const reply = await runCommand($)
+  expect(reply.text).toMatch(/the list is in the pane$/)
+  expect(w.opened).toBe(1)
+  await clock.settle()
 })
 
 test('a session start fetches once a day, also after checks without a fetch; an offline fetch is tried again', async ($, on) => {
