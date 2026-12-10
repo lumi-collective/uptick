@@ -3,11 +3,33 @@ name: test
 on:
   push:
   pull_request:
+  # A new Claude Code can break the mod with no commit here: run it all once a week, on Mondays.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # Only on the weekly and the manual run: a new skills release must not turn a push red.
+  skills-pin:
+    name: the pinned skills CLI is the newest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          pin=$(sed -nE "s/^export const SKILLS_CLI = 'skills@([^']+)'.*/\1/p" plugin/hooks/logic.ts)
+          newest=$(npm view skills version)
+          echo "pinned $pin, newest $newest"
+          if [ -z "$pin" ] || [ "$pin" != "$newest" ]; then
+            echo "::error::the skills CLI pin is '$pin', the newest is '$newest'"
+            exit 1
+          fi
+
   checker:
     name: checker (${{ matrix.os }}, Python ${{ matrix.python }})
     runs-on: ${{ matrix.os }}
