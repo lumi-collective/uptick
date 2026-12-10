@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - The desktop app and the VS Code extension now show the line above the prompt and the pane. There, `/uptick`
   opens the pane, and a new session checks on its own when no check has fetched for a day. Before, both showed
