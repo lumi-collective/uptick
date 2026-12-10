@@ -296,6 +296,54 @@ export function fit(text: string, width: number): string {
   return text.length > width ? `${text.slice(0, width - 1)}…` : text.padEnd(width)
 }
 
+/** Cut in the middle to `width` cells, so both ends show (an id's `.x64` or `.x86`). */
+export function middle(text: string, width: number): string {
+  if (text.length <= width) return text
+  if (width <= 0) return ''
+  const head = Math.floor((width - 1) / 2)
+  return `${text.slice(0, head)}…${text.slice(text.length - (width - 1 - head))}`
+}
+
+type Named = Pick<ToolItem, 'id' | 'kind' | 'name'>
+
+/**
+ * A row's name in `width` cells, unpadded. Rows whose names read the same once cut (two packages named alike) show
+ * their ids instead, cut in the middle, so the end that tells them apart shows. The list, the confirm step and the
+ * result all name rows through this, with every row on screen in `rows`.
+ */
+export function shownName(row: Named, rows: readonly Named[], width: number): string {
+  const cut = (r: Named) => (r.name.length <= width ? r.name : width <= 0 ? '' : `${r.name.slice(0, width - 1)}…`)
+  const own = cut(row)
+  return rows.some(r => (r.id !== row.id || r.kind !== row.kind) && cut(r) === own) ? middle(row.id, width) : own
+}
+
+/** The pane's name and version columns: the name capped at 40 % of the width, the versions after it. */
+export function columnWidths(rows: readonly Pick<ToolItem, 'name' | 'have' | 'latest'>[], w: number): { nameW: number; verW: number } {
+  const nameW = Math.max(8, Math.min(Math.max(0, ...rows.map(i => i.name.length)), Math.floor(w * 0.4)))
+  const verW = Math.max(0, Math.min(Math.max(0, ...rows.map(i => i.have.length + i.latest.length + 3)), w - 3 - nameW - 4 - 8))
+  return { nameW, verW }
+}
+
+/** An Info row's note; one that does not fit beside the name and versions gets a line of its own. */
+export const infoNote = (item: Pick<ToolItem, 'note'>): string => item.note ?? 'updates itself'
+export const noteFits = (item: Pick<ToolItem, 'note'>, nameW: number, verW: number, w: number): boolean =>
+  3 + nameW + 2 + verW + 2 + infoNote(item).length <= w
+
+/** The rows the pane asks for at `w` columns: enough for the list and for Update all's confirm step, up to 24. */
+export function paneRows(result: CheckResult | null, kinds: readonly string[], w: number): number {
+  if (!result) return 14
+  const { updatable, broken, info, problems } = sortItems(result, kinds)
+  const { nameW, verW } = columnWidths([...updatable, ...broken, ...info], w)
+  const headers = new Set(updatable.map(i => i.kind)).size + (broken.length ? 1 : 0) + (info.length ? 1 : 0)
+  // A Known issue's detail and Unskip, and an Info note on a line of its own, each take a line more.
+  const extra = broken.filter(i => i.detail).length + broken.filter(i => i.heldKind).length + info.filter(i => !noteFits(i, nameW, verW, w)).length
+  // The heading, the ✓ line, the action row and its margin, and one for a wrapped problem or detail line.
+  const list = 5 + headers + updatable.length + broken.length + info.length + extra + problems.length + result.skipped.length
+  // The heading, up to six commands of two lines each, the then and skips lines, the buttons, their margin and the hint.
+  const confirm = updatable.length > 1 ? 8 + 2 * Math.min(updatable.length, 6) : 0
+  return Math.min(24, Math.max(list, confirm))
+}
+
 /** The last non-empty line of a command's output, as one safe line. */
 export const lastLine = (text: string): string =>
   clean(

@@ -9,18 +9,23 @@ import {
   checkHint,
   clean,
   cleanLines,
+  columnWidths,
   commandLine,
   elapsed,
   fit,
   hasOffline,
+  infoNote,
   keyOf,
   knownBrokenPath,
   lastLine,
   NO_PYTHON,
+  noteFits,
   onHost,
+  paneRows,
   parseKinds,
   parseResult,
   report,
+  shownName,
   signature,
   sortItems,
   UPDATE_ENV,
@@ -34,6 +39,7 @@ import {
 const PANE = 'uptick'
 const TITLE = 'Uptick'
 const COMMAND = 'uptick'
+const PANE_COLUMNS = 64
 const FIVE_MINUTES = 300_000
 const TEN_MINUTES = 600_000
 const FIFTEEN_MINUTES = 900_000
@@ -233,10 +239,8 @@ async function openPane($: Engine): Promise<boolean> {
     await update($, viewA, () => ({ name: 'list' }))
   }
   const result = await read($, resultA)
-  // 12 rows besides the items: the heading, the ✓ line, six group headers, the action row and its margin,
-  // and two for a Known issue's detail line or a wrapped problem.
-  const rows = Math.min(24, 12 + (result ? result.items.length + result.problems.length + result.skipped.length : 2))
-  const opened = await $.ui.open({ id: PANE, title: TITLE, focus: true, rows, columns: 64 })
+  const rows = paneRows(result, config.kinds, PANE_COLUMNS)
+  const opened = await $.ui.open({ id: PANE, title: TITLE, focus: true, rows, columns: PANE_COLUMNS })
   // Not placed (no surface that places panes): the pane's tree draws in the band instead.
   await update($, whereA, () => (opened.isPlaced ? 'pane' : 'band'))
   // A result of a few minutes ago is shown as it is: a check hides Update and Skip until it ends. `r` checks anyway.
@@ -261,7 +265,7 @@ async function startRun($: Engine, keys: readonly string[]) {
   for (const key of keys) {
     const item = updatable.find(i => keyOf(i) === key)
     const argv = item && argvFor(item)
-    if (item && argv) steps.push({ key, name: item.name, kind: item.kind, have: item.have, latest: item.latest, argv, status: 'queued' })
+    if (item && argv) steps.push({ key, id: item.id, name: item.name, kind: item.kind, have: item.have, latest: item.latest, argv, status: 'queued' })
   }
   if (!steps.length) return
   const startedAt = await $.clock.now()
@@ -424,9 +428,11 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
 
   // Columns: name capped at 40 % of the width, then versions, then the tag or note. A run's steps count
   // too: after the check that follows a run, the updated items are no longer in the list.
-  const rowsOf = [...sorted.updatable, ...sorted.broken, ...sorted.info, ...(run?.steps ?? [])]
-  const nameW = Math.max(8, Math.min(Math.max(0, ...rowsOf.map(i => i.name.length)), Math.floor(w * 0.4)))
-  const verW = Math.max(0, Math.min(Math.max(0, ...rowsOf.map(i => i.have.length + i.latest.length + 3)), w - 3 - nameW - 4 - 8))
+  // A step made before steps kept their id (a reload over an older version) goes by its name.
+  const stepsOf = (run?.steps ?? []).map(s => ({ ...s, id: s.id ?? s.name }))
+  const rowsOf = [...sorted.updatable, ...sorted.broken, ...sorted.info, ...stepsOf]
+  const { nameW, verW } = columnWidths(rowsOf, w)
+  const nameIn = (row: { id: string; kind: string; name: string }, width: number) => shownName(row, rowsOf, width)
 
   const setView = async (v: View) => {
     await update($, viewA, () => v)
@@ -485,7 +491,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
       return (
         <Button key={key} plain {...hotkey} onPress={select}>
           {lead}
-          {fit(item.name, w - 6).trimEnd()} <Text color="warning">↑</Text>
+          {nameIn(item, w - 6)} <Text color="warning">↑</Text>
         </Button>
       )
     const versions = [<Text dimColor>{item.have}</Text>, ' → ', <Text color="warning">{item.latest}</Text>]
@@ -494,7 +500,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
         <Box key={key} flexDirection="column">
           <Button key={key} plain {...hotkey} onPress={select}>
             {lead}
-            {fit(item.name, w - 3).trimEnd()}
+            {nameIn(item, w - 3)}
           </Button>
           <Text wrap="truncate-end">
             {'     '}
@@ -508,7 +514,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
     return (
       <Button key={key} plain {...hotkey} onPress={select}>
         {lead}
-        {fit(item.name, nameW)}
+        {fit(nameIn(item, nameW), nameW)}
         {'  '}
         {versions}
         {cask || flag ? pad : null}
@@ -518,17 +524,38 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
     )
   }
 
+  // A note that does not fit beside the versions wraps on a line of its own, never cut off.
+  const noteLine = (note: string) => (
+    <Box paddingLeft={5}>
+      <Text dimColor wrap="wrap">
+        {note}
+      </Text>
+    </Box>
+  )
   const infoRow = (item: ToolItem) => {
-    const note = item.note ?? 'updates itself'
-    if (w < 40) return <Text dimColor wrap="truncate-end">{`   ${item.name}`}</Text>
-    if (w < 60)
+    const note = infoNote(item)
+    const versions = `${item.have} → ${item.latest}`
+    if (w < 40) return <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w)}`}</Text>
+    if (w < 60) {
+      const isApart = 5 + versions.length + 2 + note.length > w
       return (
         <Box flexDirection="column">
-          <Text dimColor wrap="truncate-end">{`   ${item.name}`}</Text>
-          <Text dimColor wrap="truncate-end">{`     ${item.have} → ${item.latest}  ${note}`}</Text>
+          <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w)}`}</Text>
+          <Text dimColor wrap="truncate-end">{`     ${versions}${isApart ? '' : `  ${note}`}`}</Text>
+          {isApart ? noteLine(note) : null}
         </Box>
       )
-    return <Text dimColor wrap="truncate-end">{`   ${fit(item.name, nameW)}  ${fit(`${item.have} → ${item.latest}`, verW)}  ${note}`}</Text>
+    }
+    const line = `   ${fit(nameIn(item, nameW), nameW)}  ${fit(versions, verW)}`
+    if (noteFits(item, nameW, verW, w)) return <Text dimColor wrap="truncate-end">{`${line}  ${note}`}</Text>
+    return (
+      <Box flexDirection="column">
+        <Text dimColor wrap="truncate-end">
+          {line.trimEnd()}
+        </Text>
+        {noteLine(note)}
+      </Box>
+    )
   }
 
   // The checker's note repeats the group title, so the pane says `held back`; the report keeps the note.
@@ -536,7 +563,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
     <Box flexDirection="column">
       <Text wrap="truncate-end">
         {'   '}
-        <Text color="warning">!</Text> {w < 60 ? item.name : fit(item.name, Math.max(1, nameW - 2))}
+        <Text color="warning">!</Text> {w < 60 ? nameIn(item, w) : fit(nameIn(item, Math.max(1, nameW - 2)), Math.max(1, nameW - 2))}
         {w < 60 ? null : <Text dimColor>{`  ${fit(`${item.have} → ${item.latest}`, verW)}  `}</Text>}
         {w < 60 ? null : (
           <Text dimColor italic>
@@ -585,12 +612,13 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
 
   const plainRow = (item: ToolItem) => (
     <Text dimColor wrap="truncate-end">
-      {w < 60 ? `  ${item.name}` : `  ${fit(item.name, nameW)}  ${item.have} → ${item.latest}`}
+      {w < 60 ? `  ${nameIn(item, w)}` : `  ${fit(nameIn(item, nameW), nameW)}  ${item.have} → ${item.latest}`}
     </Text>
   )
 
   const stepRow = (step: Step, isDone: boolean) => {
-    const name = w < 40 ? step.name : fit(step.name, nameW)
+    const row = { ...step, id: step.id ?? step.name }
+    const name = w < 40 ? nameIn(row, w) : fit(nameIn(row, nameW), nameW)
     const glyph =
       step.status === 'ok' ? <Text color="success">✓</Text> : step.status === 'failed' ? <Text color="error">✗</Text> : <Text dimColor>{step.status === 'running' ? '…' : '·'}</Text>
     const word =
@@ -728,7 +756,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
       return (
         <Box flexDirection="column">
           <Text weight="bold" wrap="wrap">
-            Update {first.name} {first.have} → {first.latest}?
+            Update {nameIn(first, Number.MAX_SAFE_INTEGER)} {first.have} → {first.latest}?
           </Text>
           <Text wrap="wrap">{`  runs   ${commandLine(first, config.isWindows)}`}</Text>
           {after ? <Text wrap="wrap">{`  then   ${after}`}</Text> : null}

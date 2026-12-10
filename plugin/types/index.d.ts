@@ -39,6 +39,8 @@ export type View = { name: 'list' } | { name: 'confirm'; ids: string[] } | { nam
 export type Step = {
   /** The item's key: `kind:id`, `:cask` for a cask. */
   key: string
+  /** Absent in a step a version before 0.5.0 made, which a reload can still hold. */
+  id?: string
   name: string
   kind: string
   have: string

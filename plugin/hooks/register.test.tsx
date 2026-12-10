@@ -2,7 +2,22 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, Mounted } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { argvFor, checkerArgv, knownBrokenPath, onHost, parseKinds, parseResult, report, SKILLS_CLI, sortItems, withoutSkip, withSkip } from './logic.ts'
+import {
+  argvFor,
+  checkerArgv,
+  knownBrokenPath,
+  middle,
+  onHost,
+  paneRows,
+  parseKinds,
+  parseResult,
+  report,
+  shownName,
+  SKILLS_CLI,
+  sortItems,
+  withoutSkip,
+  withSkip,
+} from './logic.ts'
 
 const PLUGIN = 'uptick'
 const HOME = '/home/test'
@@ -1392,6 +1407,81 @@ test('a winget row with an id the pattern refuses is a problem, not an update', 
   const sorted = sortItems(parseResult(JSON.stringify(bad)), parseKinds('winget'))
   expect(sorted.updatable).toEqual([])
   expect(sorted.problems.at(-1)?.text).toBe('Example Long: not a valid winget id, not offered for update')
+})
+
+// Two packages whose names read the same once cut to the column (the full names on the PC are not known).
+const TWINS = {
+  ...RESULT,
+  items: [
+    { id: 'Microsoft.VCRedist.2015+.x64', kind: 'winget', name: 'Microsoft Visual C++ 2015-2022 Redistributable (x64)', have: '14.38', latest: '14.40' },
+    { id: 'Microsoft.VCRedist.2015+.x86', kind: 'winget', name: 'Microsoft Visual C++ 2015-2022 Redistributable (x86)', have: '14.38', latest: '14.40' },
+    { id: 'Example.Runtime.x64', kind: 'winget', name: 'Example Runtime', have: '1', latest: '2' },
+    { id: 'Example.Runtime.x86', kind: 'winget', name: 'Example Runtime', have: '1', latest: '2' },
+  ],
+  problems: [],
+}
+
+test('rows whose names read the same once cut show their ids, cut in the middle', WITH_WINGET, async ($, on) => {
+  const { clock, w } = world(on, { cache: TWINS, checker: JSON.stringify(TWINS) })
+  await start($)
+  const ui = await $.ui.mount({ ...pane(64), surface: 'terminal' })
+  const row = async (id: string) => (await ui.find({ key: `item:winget:${id}` }))?.text ?? ''
+  const [x64, x86] = [await row('Microsoft.VCRedist.2015+.x64'), await row('Microsoft.VCRedist.2015+.x86')]
+  expect(x64).not.toBe(x86)
+  expect(x64).toMatch(/^Microsoft.*….*\.x64 /)
+  expect(x86).toMatch(/^Microsoft.*….*\.x86 /)
+  expect(await row('Example.Runtime.x64')).toMatch(/^Example\.Runtime\.x64 /)
+  // The confirm step names the one picked: the same names, so its id.
+  await ui.press({ key: 'item:winget:Example.Runtime.x86' })
+  expect((await ui.find({ type: 'Text', text: /^Update / }))?.text).toBe('Update Example.Runtime.x86 1 → 2?')
+  await ui.press({ key: 'cancel' })
+  // And so do the result's rows.
+  await ui.press({ key: 'update-all' })
+  await clock.advance(1000)
+  w.allowUpdates = true
+  await ui.press({ key: 'confirm' })
+  const steps = (await ui.findAll({ type: 'Text', text: /^ {2}✓ / })).map(t => t.text)
+  expect(steps.filter(t => /\.x64 /.test(t))).toHaveLength(2)
+  expect(steps.filter(t => /\.x86 /.test(t))).toHaveLength(2)
+  await clock.settle()
+  await ui.unmount()
+})
+
+test('shownName and middle keep both ends; paneRows fits the list and the confirm step', () => {
+  expect(middle('Microsoft.VCRedist.2015+.x64', 13)).toBe('Micros…5+.x64')
+  expect(middle('abcdef', 6)).toBe('abcdef')
+  expect(middle('abcdef', 1)).toBe('…')
+  expect(middle('abcdef', 0)).toBe('')
+  const rows = TWINS.items
+  expect(shownName(rows[0]!, rows, 25)).toBe(middle('Microsoft.VCRedist.2015+.x64', 25))
+  expect(shownName(rows[0]!, rows, 100)).toBe('Microsoft Visual C++ 2015-2022 Redistributable (x64)')
+  expect(shownName(rows[0]!, rows.slice(0, 1), 25)).toBe('Microsoft Visual C++ 201…')
+  // The same id in another kind is another row: a skill and a formula named gh show gh.
+  expect(shownName({ id: 'gh', kind: 'skill', name: 'gh' }, [{ id: 'gh', kind: 'brew', name: 'gh' }], 20)).toBe('gh')
+  const kinds = ['plugin', 'skill', 'brew']
+  // RESULT: the heading, the ✓ line, 5 group headers, 5 rows, a detail line, a problem, the margin, the buttons, one spare.
+  expect(paneRows(parseResult(JSON.stringify(RESULT)), kinds, 64)).toBe(17)
+  expect(paneRows(null, kinds, 64)).toBe(14)
+  const many = { ...RESULT, items: Array.from({ length: 7 }, (_, i) => ({ id: `tool-${i}`, kind: 'brew', name: `tool-${i}`, have: '1', latest: '2' })), problems: [] }
+  expect(paneRows(parseResult(JSON.stringify(many)), kinds, 64)).toBe(20) // Update all's confirm step
+})
+
+test('an Info note that does not fit gets a line of its own, and the pane is tall enough for the buttons', async ($, on) => {
+  const note = 'not compared: the publisher asks winget to update it by name'
+  const info = { ...RESULT, items: Array.from({ length: 9 }, (_, i) => ({ id: `tool-${i}`, kind: 'info', name: `Example Tool ${i}`, have: '1.0.0', latest: '?', note })), problems: [] }
+  const { clock, w } = world(on, { cache: info, checker: JSON.stringify(info) })
+  await start($)
+  await runCommand($)
+  await clock.settle()
+  const ui = await $.ui.mount({ ...pane(64), surface: 'terminal' })
+  const texts = (await ui.findAll({ type: 'Text' })).map(t => t.text)
+  expect(texts.filter(t => t.includes(note))).toEqual(Array(9).fill(note))
+  expect((await ui.find({ type: 'Text', text: note }))?.props.wrap).toBe('wrap')
+  expect(texts.find(t => t.startsWith('   Example Tool 0'))).toMatch(/^ {3}Example Tool 0 +1\.0\.0 → \?$/)
+  // The lines drawn: the heading, the ✓ line, Info's header, 9 rows and 9 notes, the margin and the buttons.
+  expect((w.openArgs[0] as { rows: number }).rows).toBeGreaterThanOrEqual(23)
+  expect(await ui.find({ key: 'check' })).toBeDefined()
+  await ui.unmount()
 })
 
 test('while a check runs, the confirm step offers no Update: no two brew processes at once', async ($, on) => {

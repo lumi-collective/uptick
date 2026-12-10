@@ -16,6 +16,10 @@
 - With the vulnerability scan on, the line above the prompt and the status line count the updates that replace a
   vulnerable version (`2 vulnerable`). The line shows the count from 40 columns. If you hid the line, a new finding
   for an update brings it back.
+- Two rows whose names read the same once cut to the column now show their ids instead. The id is cut in the
+  middle, so its end shows, such as `.x64` or `.x86`. The list, the confirm step and the result do this.
+- An Info note too long for its row wraps on a line of its own, no longer cut off. The pane opens tall enough
+  for these lines, so its buttons stay in view.
 
 ## 0.4.1
 
