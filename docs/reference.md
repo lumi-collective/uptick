@@ -53,7 +53,8 @@ entry to that kind.
 
 **Skip**, in the confirm step for one item, adds an entry for you: the latest version as `match`, the item's
 `kind`, `"exact": true`, `"note": "skipped in the Uptick pane"` and today's date as `since`. So it holds back that
-version only: a later patch release (`2.82.1.1`, a rebuild `2.82.1_1`) shows as an update again. It rewrites the
+version only: a later patch release (`2.82.1.1`, a rebuild `2.82.1_1`) shows as an update again. The checker
+knows the entry by that note, so the item reads `skipped by you`, not `upstream known broken`. It rewrites the
 file as indented JSON and keeps the other entries; it replaces an entry it wrote itself for the same kind, so a
 later version can be skipped too. A file it cannot read, one that is not a JSON object, or one with any other entry
 for that id stays as it is, and a short message says why; so does a file it cannot write to. The list is keyed by id alone, so a formula and a cask with
@@ -103,7 +104,9 @@ and `latest` per package, so the same script works for it with that command swap
 }
 ```
 
-`items` lists only what has a newer version, or a note. A cask carries `"cask": true`. With the
+`items` lists only what has a newer version, or a note. A cask carries `"cask": true`. A `broken` item that
+Skip held back has the note `skipped by you, keeping installed` and carries `"heldKind"`, the kind it had
+(`"heldKind": "brew"`). With the
 vulnerability scan on, an update whose installed version is vulnerable carries
 `"vulns": {"count": 3, "level": "high"}` (`level`: `unknown`, `low`, `medium`, `high` or `critical`). New
 fields may be added; existing ones keep their names.

@@ -9,6 +9,8 @@ export type ToolItem = {
   note?: string
   detail?: string
   cask?: boolean
+  /** On a `broken` row that the pane's Skip held back: the kind the item had, which Unskip needs. */
+  heldKind?: string
   /** Known vulnerabilities of what this update replaces (opt-in scan): a count and the worst level. */
   vulns?: { count: number; level: string }
 }

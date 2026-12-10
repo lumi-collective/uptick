@@ -52,6 +52,8 @@ KINDS = ('plugin', 'skill', 'brew', 'uv', 'winget', 'vulns')
 DEFAULT_KINDS = ('plugin', 'skill', 'brew')
 # The skills CLI the mod runs, pinned (hooks/logic.ts SKILLS_CLI).
 SKILLS_CLI = 'skills@1.7.4'
+# The note the pane's Skip writes into the known-broken list (hooks/logic.ts SKIP_NOTE).
+SKIP_NOTE = 'skipped in the Uptick pane'
 # The mod builds the real argv from its own templates; these are only hints in the text output.
 HOW = {
     'plugin': 'claude plugin update {id}',
@@ -199,8 +201,10 @@ class Report:
         if kb:
             note = str(kb.get('note') or '')
             since = str(kb.get('since') or '')
-            item = {**item, 'kind': 'broken', 'note': 'upstream known broken, keeping installed',
-                    'detail': f'since {since}: {note}' if since else note}
+            # Skip's own entry is the person's hold, not an upstream fault; heldKind lets the pane undo it.
+            own = {'note': 'skipped by you, keeping installed', 'heldKind': item['kind']} if note == SKIP_NOTE else {
+                'note': 'upstream known broken, keeping installed'}
+            item = {**item, 'kind': 'broken', **own, 'detail': f'since {since}: {note}' if since else note}
         self.items.append(item)
 
 

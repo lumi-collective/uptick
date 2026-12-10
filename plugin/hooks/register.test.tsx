@@ -427,6 +427,23 @@ test('on Windows Skip writes under USERPROFILE, where the checker looks, also wi
   await ui.unmount()
 })
 
+// What the checker writes for a version Skip held back: the kind it had, so Unskip finds Skip's entry.
+const SKIPPED = {
+  ...RESULT,
+  items: [
+    ...RESULT.items.filter(i => i.id !== 'gh'),
+    { id: 'gh', kind: 'broken', heldKind: 'brew', name: 'gh', have: '2.81.0', latest: '2.82.1', note: 'skipped by you, keeping installed', detail: 'since 2026-10-21: skipped in the Uptick pane' },
+  ],
+}
+
+test('a version you skipped reads as yours, not as an upstream fault, and keeps its kind', () => {
+  const parsed = parseResult(JSON.stringify(SKIPPED))
+  expect(parsed?.items.find(i => i.id === 'gh')?.heldKind).toBe('brew')
+  expect(report(parsed, ['plugin', 'skill', 'brew'], true, NOW)).toContain('\n  ! gh: skipped by you, keeping installed\n')
+  const odd = (heldKind: unknown) => parseResult(JSON.stringify({ items: [{ id: 'gh', kind: 'broken', heldKind }] }))?.items[0]?.heldKind
+  for (const bad of [7, '', 'x\u001b[31m'.repeat(9)]) expect(odd(bad), String(bad)).toBeUndefined()
+})
+
 test('withSkip replaces only its own entry; knownBrokenPath names the file the checker reads', async () => {
   const item = { id: 'gh', kind: 'brew', latest: '2.83.0' }
   const own = JSON.stringify({ gh: { match: '2.82.1', kind: 'brew', note: 'skipped in the Uptick pane', since: '2026-10-01' } })

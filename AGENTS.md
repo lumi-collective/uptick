@@ -68,8 +68,8 @@ to make it pass.
   is a README change in the same commit.
 - **Outside text is cleaned** before it reaches the pane (`clean`) or a terminal (the checker's `CONTROL`).
 - **The cache schema only grows.** Add fields; never rename or remove one. Other tools read the file.
-- **Kept in sync:** the skills CLI pin lives in `plugin/hooks/logic.ts` and `plugin/checker/check_updates.py`. A
-  checker test fails when they differ.
+- **Kept in sync:** the skills CLI pin and Skip's note (`SKIP_NOTE`) live in `plugin/hooks/logic.ts` and
+  `plugin/checker/check_updates.py`. A checker test fails when they differ.
 
 ## Style
 

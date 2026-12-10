@@ -7,6 +7,9 @@
 - Opening the pane checks again only if the session's own last check is more than 5 minutes old. While a check
   runs, the pane offers no Update and no Skip. `r` (Check now) still checks at once, and with `fetchOnOpen` on every
   open checks as before. A reload, such as after a change in `/config`, starts the count afresh.
+- A version you skipped now reads `skipped by you, keeping installed`, in the report too. Before, it read
+  `upstream known broken`, as if the version itself were at fault. In the checker's JSON such an item carries the
+  new field `heldKind`, the kind it had.
 
 ## 0.4.1
 

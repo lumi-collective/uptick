@@ -453,6 +453,21 @@ class KnownBroken(unittest.TestCase):
             rep.offer({**brew, 'latest': upstream}, upstream)
             self.assertEqual(rep.items[0]['kind'] == 'broken', held, upstream)
 
+    def test_a_version_skipped_in_the_pane_says_you_skipped_it(self):
+        # Not an upstream fault: the note says who held it back, and heldKind keeps the kind for Unskip.
+        rep = cu.Report({'gh': {'match': '2.82.1', 'kind': 'brew', 'exact': True, 'note': 'skipped in the Uptick pane',
+                                'since': '2026-10-21'}})
+        rep.offer({'id': 'gh', 'kind': 'brew', 'name': 'gh', 'have': '2.81.0', 'latest': '2.82.1'}, '2.82.1')
+        item = rep.items[0]
+        self.assertEqual((item['kind'], item['heldKind']), ('broken', 'brew'))
+        self.assertEqual(item['note'], 'skipped by you, keeping installed')
+        self.assertNotIn('upstream', cu.text({'checkedAt': '2026-10-21T09:12', 'items': rep.items, 'problems': [],
+                                              'skipped': []}))
+        # A hand-written entry stays an upstream fault, without heldKind.
+        self.rep.offer({'id': 'example-skill', 'kind': 'skill', 'name': 'example-skill', 'have': 'a', 'latest': 'b'},
+                       '0000000abcdef')
+        self.assertNotIn('heldKind', self.rep.items[0])
+
     def test_kind_narrows_a_match(self):
         # A skill named like the held-back formula is not held back.
         self.rep.offer({'id': 'example-tool', 'kind': 'skill', 'name': 'example-tool', 'have': 'a', 'latest': 'b'}, '1.1')
@@ -1631,6 +1646,11 @@ class InSync(unittest.TestCase):
     def test_one_skills_cli_pin(self):
         logic = self.read('plugin', 'hooks', 'logic.ts')
         self.assertEqual(re.search(r"SKILLS_CLI = '([^']+)'", logic).group(1), cu.SKILLS_CLI)
+
+    def test_one_skip_note(self):
+        # The checker knows Skip's own entries by the note the mod writes.
+        logic = self.read('plugin', 'hooks', 'logic.ts')
+        self.assertEqual(re.search(r"SKIP_NOTE = '([^']+)'", logic).group(1), cu.SKIP_NOTE)
 
     def test_one_winget_id_pattern(self):
         # The checker's copy is the mod's, character for character, so it is never looser.

@@ -97,6 +97,7 @@ export function parseResult(text: string): CheckResult | null {
       ...(i.note ? { note: clean(i.note) } : {}),
       ...(i.detail ? { detail: clean(i.detail, 600) } : {}),
       ...(i.cask === true ? { cask: true } : {}),
+      ...(UPDATABLE.some(k => k === i.heldKind) ? { heldKind: i.heldKind as string } : {}),
       ...vulnsOf(i.vulns),
     })
   }
@@ -187,6 +188,7 @@ export function knownBrokenPath(options: PluginOptions, xdgConfig: string | unde
   return home && /^~[\\/]/.test(set) ? `${home}${set.slice(1)}` : undefined
 }
 
+// The checker knows Skip's entries by this note (check_updates.py SKIP_NOTE); a checker test holds the two together.
 const SKIP_NOTE = 'skipped in the Uptick pane'
 
 /**
