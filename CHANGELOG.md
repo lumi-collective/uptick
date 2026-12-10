@@ -10,6 +10,9 @@
 - A version you skipped now reads `skipped by you, keeping installed`, in the report too. Before, it read
   `upstream known broken`, as if the version itself were at fault. In the checker's JSON such an item carries the
   new field `heldKind`, the kind it had.
+- Unskip takes a Skip back. It sits under a version you skipped, in Known issues, and has no hotkey. It removes
+  the entry Skip wrote from your known-broken list and checks again, so the item can update again. It leaves
+  entries you wrote alone.
 
 ## 0.4.1
 

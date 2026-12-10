@@ -2,7 +2,7 @@ import { expect, mock, test } from 'claude-code/testing'
 import type { Engine, Mounted } from 'claude-code/testing'
 import type { On } from 'claude-code'
 
-import { argvFor, checkerArgv, knownBrokenPath, onHost, parseKinds, parseResult, report, SKILLS_CLI, sortItems, withSkip } from './logic.ts'
+import { argvFor, checkerArgv, knownBrokenPath, onHost, parseKinds, parseResult, report, SKILLS_CLI, sortItems, withoutSkip, withSkip } from './logic.ts'
 
 const PLUGIN = 'uptick'
 const HOME = '/home/test'
@@ -68,6 +68,8 @@ type World = {
   written: { path: string; text: string }[]
   writeDeny: string
   toasts: string[]
+  /** What the checker prints from now on, or `deny:<reason>`. */
+  checker: string
 }
 
 // The roster of attached surfaces, which the engine keeps and the test kit does not. A terminal session has the
@@ -93,7 +95,7 @@ function world(
 ) {
   const clock = mock.clock(on, { now: NOW })
   mock.store(on)
-  const w: World = { cache, allowUpdates: false, ran: [], cwds: [], inits: [], opened: 0, openArgs: [], isShown: true, registered: [], filled: [], commands: [], updates: () => w.ran.filter(isUpdate), isEnvGone: false, files, written: [], writeDeny: '', toasts: [] }
+  const w: World = { cache, allowUpdates: false, ran: [], cwds: [], inits: [], opened: 0, openArgs: [], isShown: true, registered: [], filled: [], commands: [], updates: () => w.ran.filter(isUpdate), isEnvGone: false, files, written: [], writeDeny: '', toasts: [], checker }
   surfaces = []
   on('env.get', (_, e) => (w.isEnvGone ? { deny: 'environment gone' } : { value: env[e.name] }))
   // The engine hands fs.read and fs.write the host's absolute path: on Windows with a drive letter and backslashes.
@@ -151,7 +153,8 @@ function world(
     if (argv[0] === 'python3' || argv[0] === 'py') {
       if (slow === 'checker') await clock.sleep(3000)
       if (late && w.ran.some(isUpdate)) await new Promise(resolve => setTimeout(resolve, 30))
-      return checker.startsWith('deny:') ? { deny: checker.slice(5) } : { value: ok(checker) }
+      const answer = w.checker
+      return answer.startsWith('deny:') ? { deny: answer.slice(5) } : { value: ok(answer) }
     }
     // The proof that nothing installs unasked: an update argv before a confirm fails the test.
     expect(isUpdate(argv) && w.allowUpdates, `ran without a confirm: ${argv.join(' ')}`).toBe(true)
@@ -442,6 +445,99 @@ test('a version you skipped reads as yours, not as an upstream fault, and keeps 
   expect(report(parsed, ['plugin', 'skill', 'brew'], true, NOW)).toContain('\n  ! gh: skipped by you, keeping installed\n')
   const odd = (heldKind: unknown) => parseResult(JSON.stringify({ items: [{ id: 'gh', kind: 'broken', heldKind }] }))?.items[0]?.heldKind
   for (const bad of [7, '', 'x\u001b[31m'.repeat(9)]) expect(odd(bad), String(bad)).toBeUndefined()
+})
+
+test('Unskip under a version you skipped takes back Skip, and the item can update again', async ($, on) => {
+  const { clock, w } = world(on, { files: { [KNOWN_BROKEN]: '{"other-tool": {"match": "1.0", "note": "mine"}}' } })
+  await start($)
+  await clock.settle()
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  await ui.press({ key: 'item:brew:gh' })
+  w.checker = JSON.stringify(SKIPPED) // what the checker reads from the list after Skip
+  await ui.press({ key: 'skip' })
+  await clock.settle()
+  expect(await ui.find({ key: 'item:brew:gh' })).toBeUndefined()
+  const unskip = await ui.find({ key: 'unskip:brew:gh' })
+  expect(unskip?.props).toMatchObject({ plain: true, label: 'Unskip' })
+  expect(unskip?.props.hotkey).toBeUndefined() // a typed letter must not change the file
+  expect(await ui.find({ key: 'unskip:skill:example-skill' })).toBeUndefined() // an entry you wrote yourself: none
+  w.toasts.length = 0
+  const before = checks(w)
+  w.checker = JSON.stringify(RESULT)
+  await ui.press({ key: 'unskip:brew:gh' })
+  await clock.settle()
+  expect(JSON.parse(w.files[KNOWN_BROKEN] ?? '')).toEqual({ 'other-tool': { match: '1.0', note: 'mine' } })
+  expect(w.toasts).toEqual(['Uptick: gh 2.82.1 is no longer skipped'])
+  expect(checks(w)).toBe(before + 1)
+  expect(w.ran.at(-1)).not.toContain('--fetch')
+  expect(await ui.find({ key: 'item:brew:gh' })).toBeDefined()
+  expect(w.updates()).toEqual([])
+  await ui.unmount()
+})
+
+test('Unskip writes nothing when the list has no entry Skip wrote for it, or cannot be read', async ($, on) => {
+  const { clock, w } = world(on, { cache: SKIPPED, checker: JSON.stringify(SKIPPED) })
+  await start($)
+  await clock.settle()
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  const own = { match: '2.82.1', kind: 'brew', exact: true, note: 'skipped in the Uptick pane', since: '2026-10-21' }
+  const cases: [string | undefined, string][] = [
+    [undefined, 'it has no entry Skip wrote for gh'], // the checker read another list
+    ['{"gh": {"match": "2.82.1", "kind": "brew", "note": "mine"}}', 'it has no entry Skip wrote for gh'],
+    [JSON.stringify({ gh: { ...own, kind: 'skill' } }), 'it has no entry Skip wrote for gh'],
+    ['deny:EACCES: permission denied', 'EACCES: permission denied'],
+    ['{ "gh": ', 'it is not valid JSON'],
+    ['["gh"]', 'it is not a JSON object'],
+  ]
+  for (const [file, why] of cases) {
+    if (file === undefined) delete w.files[KNOWN_BROKEN]
+    else w.files[KNOWN_BROKEN] = file
+    w.toasts.length = 0
+    const before = checks(w)
+    await ui.press({ key: 'unskip:brew:gh' })
+    await clock.settle()
+    expect(w.written, String(file)).toEqual([])
+    expect(w.files[KNOWN_BROKEN], String(file)).toBe(file)
+    expect(w.toasts, String(file)).toEqual([expect.stringContaining(`Uptick: gh not unskipped: ${KNOWN_BROKEN}: `)])
+    expect(w.toasts[0], String(file)).toContain(why)
+    expect(checks(w), String(file)).toBe(before)
+  }
+  w.files[KNOWN_BROKEN] = JSON.stringify({ gh: own })
+  w.writeDeny = 'EROFS: read-only file system'
+  w.toasts.length = 0
+  await ui.press({ key: 'unskip:brew:gh' })
+  await clock.settle()
+  expect(w.toasts[0]).toContain('could not be written (')
+  await ui.unmount()
+})
+
+test('while a check runs there is no Unskip: the check may have read the list already', async ($, on) => {
+  const { clock } = world(on, { cache: SKIPPED, checker: JSON.stringify(SKIPPED), slow: 'checker' })
+  await start($)
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  expect(await ui.find({ key: 'unskip:brew:gh' })).toBeDefined()
+  void ui.press({ key: 'check' })
+  await clock.advance(1000)
+  expect(await ui.find({ key: 'unskip:brew:gh' })).toBeUndefined()
+  await clock.advance(3000)
+  expect(await ui.find({ key: 'unskip:brew:gh' })).toBeDefined()
+  await ui.unmount()
+})
+
+test('withoutSkip removes only the entry Skip wrote for that kind', () => {
+  const own = { match: '2.82.1', kind: 'brew', exact: true, note: 'skipped in the Uptick pane', since: '2026-10-21' }
+  const item = { id: 'gh', heldKind: 'brew' }
+  const out = withoutSkip(JSON.stringify({ a: { match: '1' }, gh: own }), item)
+  expect('text' in out ? JSON.parse(out.text) : out).toEqual({ a: { match: '1' } })
+  expect('text' in out && out.text.endsWith('}\n')).toBe(true)
+  expect(withoutSkip(JSON.stringify({ gh: { ...own, kind: 'skill' } }), item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
+  expect(withoutSkip(JSON.stringify({ gh: { ...own, note: 'mine' } }), item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
+  expect(withoutSkip('{"gh": "2.82.1"}', item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
+  expect(withoutSkip(undefined, item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
+  // An id that names an Object property is only ever an own key.
+  expect(withoutSkip('{}', { id: 'constructor', heldKind: 'brew' })).toEqual({ refused: 'it has no entry Skip wrote for constructor' })
+  const proto = withoutSkip(`{"__proto__": ${JSON.stringify(own)}, "b": 1}`, { id: '__proto__', heldKind: 'brew' })
+  expect('text' in proto ? JSON.parse(proto.text) : proto).toEqual({ b: 1 })
 })
 
 test('withSkip replaces only its own entry; knownBrokenPath names the file the checker reads', async () => {

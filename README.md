@@ -41,7 +41,7 @@ Pick an item with `1`–`9`, or all with `a`. The confirm step shows each comman
 the first five and a count). Move to **Update** with Tab or the arrow keys, then press Enter, or click it; Update
 has no hotkey, and `n` cancels. For one item, **Skip** (no hotkey either) holds that version back: it adds the
 version to your [known-broken list](docs/reference.md#known-broken-list), and the item waits under Known issues until
-a newer one comes. Delete its entry in that file to undo.
+a newer one comes. To undo it, press **Unskip** under the item there (no hotkey).
 
 Other keys: `s` stop after the current item, `r` check now (fetches metadata first), `l` type `/reload-plugins`, `o`
 show the updates' output, `b` back (from that output, or from the result to the list), `q` close; `ctrl+x tab` gives the pane the keyboard. A line above the
@@ -151,9 +151,10 @@ The daily check also reads there the `knownBroken` you set in `/config`. Nothing
 **Writes:** its cache file, and with `vulns` in `kinds` its scan file, `${XDG_CACHE_HOME:-~/.cache}/uptick/vulns.json`;
 for a scan, an empty osv-scanner config and a list of the global npm packages, in a temporary folder it removes
 afterwards. In Claude Code's store for the plugin: when a check last fetched, when a session start last tried one, and
-what **Hide** hid. Only when you press Skip: your known-broken list (the `knownBroken` setting, else
+what **Hide** hid. Only when you press Skip or Unskip: your known-broken list (the `knownBroken` setting, else
 `${XDG_CONFIG_HOME:-~/.config}/uptick/known-broken.json`). Skip adds that item's entry, or replaces one it wrote
-before, and keeps the others. It leaves alone a list it cannot read and an entry you wrote for the item.
+before, and keeps the others. It leaves alone a list it cannot read and an entry you wrote for the item. Unskip
+removes only the entry Skip wrote for that item, and writes nothing if the list has none.
 
 **Passes on:** each item's name (a winget package's id) to its update command; your marketplace names to `claude plugin marketplace update`;
 the GitHub repositories, folders and refs named in your plugin and skill metadata to `gh api`, which asks GitHub for

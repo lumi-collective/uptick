@@ -26,6 +26,7 @@ import {
   UPDATE_ENV,
   vulnsText,
   when,
+  withoutSkip,
   withSkip,
 } from './logic.ts'
 
@@ -320,13 +321,15 @@ async function startRun($: Engine, keys: readonly string[]) {
   inBackground(startCheck($, false)) // so the band and the list count what is still outdated
 }
 
-function refuseSkip($: Engine, item: ToolItem, why: string) {
-  $.ui.toast(`${TITLE}: ${item.name} not skipped: ${why}`)
+type ListChange = 'skipped' | 'unskipped'
+
+function refuseChange($: Engine, item: ToolItem, change: ListChange, why: string) {
+  $.ui.toast(`${TITLE}: ${item.name} not ${change}: ${why}`)
 }
 
-// Skip goes through the checker's known-broken list, so the pane, the band and `-p` all hold the version back
-// until upstream moves past it. Only a missing file counts as an empty list: one it cannot read stays untouched.
-async function skipVersion($: Engine, item: ToolItem) {
+// The known-broken list the checker reads, and its text (undefined: no file yet); undefined after a message why not.
+// Only a missing file counts as an empty list: one it cannot read stays untouched.
+async function readKnownBroken($: Engine, item: ToolItem, change: ListChange): Promise<{ path: string; text: string | undefined } | undefined> {
   const xdg = await $.env.get('XDG_CONFIG_HOME')
   // The checker's `~`: Python reads USERPROFILE on Windows, not HOME. Its working folder is homeCwd's, homeDir.
   const onWindows = await isWindows($)
@@ -334,34 +337,53 @@ async function skipVersion($: Engine, item: ToolItem) {
   const cwd = await homeDir($)
   const path = knownBrokenPath(config.options, xdg, onWindows ? profile || undefined : cwd, cwd)
   if (!path) {
-    refuseSkip($, item, 'cannot tell where the known-broken list is; set knownBroken to a full path')
-    return
+    refuseChange($, item, change, 'cannot tell where the known-broken list is; set knownBroken to a full path')
+    return undefined
   }
-  let text: string | undefined
   try {
-    const found = await $.fs.read(path)
-    text = found
+    const text = await $.fs.read(path)
+    return { path, text }
   } catch (err) {
-    if (!/ENOENT/.test(message(err))) {
-      refuseSkip($, item, `${path}: could not be read (${clean(message(err))})`)
-      return
-    }
+    if (/ENOENT/.test(message(err))) return { path, text: undefined }
+    refuseChange($, item, change, `${path}: could not be read (${clean(message(err))})`)
+    return undefined
   }
+}
+
+// Writes the list's new text, or says why not; then the check that shows the change.
+async function writeKnownBroken($: Engine, item: ToolItem, change: ListChange, path: string, next: { text: string } | { refused: string }): Promise<boolean> {
+  if ('refused' in next) {
+    refuseChange($, item, change, `${path}: ${next.refused}`)
+    return false
+  }
+  try {
+    await $.fs.write(path, next.text)
+  } catch (err) {
+    refuseChange($, item, change, `${path}: could not be written (${clean(message(err))})`)
+    return false
+  }
+  inBackground(startCheck($, false))
+  return true
+}
+
+// Skip goes through the checker's known-broken list, so the pane, the band and `-p` all hold the version back
+// until upstream moves past it.
+async function skipVersion($: Engine, item: ToolItem) {
+  const list = await readKnownBroken($, item, 'skipped')
+  if (!list) return
   const now = await $.clock.now()
-  const skipped = withSkip(text, item, new Date(now).toISOString().slice(0, 10))
-  if ('refused' in skipped) {
-    refuseSkip($, item, `${path}: ${skipped.refused}`)
-    return
-  }
-  try {
-    await $.fs.write(path, skipped.text)
-  } catch (err) {
-    refuseSkip($, item, `${path}: could not be written (${clean(message(err))})`)
-    return
-  }
+  const isWritten = await writeKnownBroken($, item, 'skipped', list.path, withSkip(list.text, item, new Date(now).toISOString().slice(0, 10)))
+  if (!isWritten) return
   $.ui.toast(`${TITLE}: ${item.name} ${item.latest} skipped until a newer version`)
   await update($, viewA, () => ({ name: 'list' }))
-  inBackground(startCheck($, false))
+}
+
+// Takes back Skip's own entry, nothing else: a list without it (the checker read another one) stays as it is.
+async function unskipVersion($: Engine, item: ToolItem) {
+  const list = await readKnownBroken($, item, 'unskipped')
+  if (!list) return
+  const isWritten = await writeKnownBroken($, item, 'unskipped', list.path, withoutSkip(list.text, item))
+  if (isWritten) $.ui.toast(`${TITLE}: ${item.name} ${item.latest} is no longer skipped`)
 }
 
 // Only types the command into the prompt: the person runs it with Enter.
@@ -524,6 +546,12 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
           <Text dimColor italic wrap={w >= 60 ? 'wrap' : 'truncate-end'}>
             {item.detail}
           </Text>
+        </Box>
+      ) : null}
+      {/* Only under a version Skip held back. No hotkey, as with Skip; a check under way may have read the list already. */}
+      {item.heldKind && !check ? (
+        <Box paddingLeft={5}>
+          <Button key={`unskip:${item.heldKind}:${item.id}`} plain label="Unskip" onPress={() => unskipVersion($, item)} />
         </Box>
       ) : null}
     </Box>

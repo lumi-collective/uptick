@@ -49,6 +49,9 @@ desktop app on macOS or in VS Code. It does not work on claude.ai on the web or 
   list (the knownBroken setting, else uptick/known-broken.json in your config folder). It adds that item's
   entry, or replaces one it wrote before, and keeps the others. It leaves alone a list it cannot read and an
   entry you wrote for the item. Then it checks again.
+- Unskip, under a version you skipped, runs nothing either: it removes the entry Skip wrote for that item from
+  the same list and keeps the others. If the list has no such entry, or it cannot read the list, it writes
+  nothing. Then it checks again.
 - Your own extra check command, if you set one in the settings.
 
 The plugin also adds uptick-check, the same check as a command line for a daily scheduler. It refreshes
@@ -79,7 +82,7 @@ reads where the claude on your PATH links to: a Homebrew install is left to the 
 It writes its cache file and, when vulns is in the kinds setting, its scan file. For a scan it writes an
 empty osv-scanner config and a list of the global npm packages into a temporary folder, removed afterwards. In
 Claude Code's store for the plugin it keeps when a check last fetched, when a session start last tried one, and
-what Hide hid. Only when you press Skip does it write your known-broken list.
+what Hide hid. Only when you press Skip or Unskip does it write your known-broken list.
 
 What it passes on: the item names to the update commands (a uv tool's name to uv tool upgrade, a winget
 package's id to winget upgrade); your

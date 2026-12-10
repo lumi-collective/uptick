@@ -197,6 +197,31 @@ const SKIP_NOTE = 'skipped in the Uptick pane'
  * never written over; Skip's own entry is replaced, so a later version can be skipped too.
  */
 export function withSkip(text: string | undefined, item: Pick<ToolItem, 'id' | 'kind' | 'latest'>, since: string): { text: string } | { refused: string } {
+  const parsed = parseList(text)
+  if ('refused' in parsed) return parsed
+  const { list } = parsed
+  // One id can name a skill and a brew package: Skip's own entry for another kind is still someone's hold.
+  if (Object.prototype.hasOwnProperty.call(list, item.id) && !isSkipEntry(list, item.id, item.kind)) return { refused: `it already has an entry for ${item.id}` }
+  // exact: only this version; the checker would otherwise hold back every version that starts with it (1.7 → 1.7.1).
+  const entry = { match: item.latest, kind: item.kind, exact: true, note: SKIP_NOTE, since }
+  return { text: `${JSON.stringify({ ...list, [item.id]: entry }, null, 2)}\n` }
+}
+
+/**
+ * The known-broken list's new text without Skip's entry for this item, or why it stays as it is. Only the entry Skip
+ * wrote for the item's kind goes: a hand-written one, or one for another kind, is someone's hold.
+ */
+export function withoutSkip(text: string | undefined, item: Pick<ToolItem, 'id' | 'heldKind'>): { text: string } | { refused: string } {
+  const parsed = parseList(text)
+  if ('refused' in parsed) return parsed
+  const { list } = parsed
+  if (item.heldKind === undefined || !isSkipEntry(list, item.id, item.heldKind)) return { refused: `it has no entry Skip wrote for ${item.id}` }
+  const rest = Object.fromEntries(Object.entries(list).filter(([id]) => id !== item.id))
+  return { text: `${JSON.stringify(rest, null, 2)}\n` }
+}
+
+/** The known-broken list as an object (an empty one when there is no file yet), or why it is not one. */
+function parseList(text: string | undefined): { list: Record<string, unknown> } | { refused: string } {
   let list: unknown = {}
   if (text !== undefined) {
     try {
@@ -205,14 +230,13 @@ export function withSkip(text: string | undefined, item: Pick<ToolItem, 'id' | '
       return { refused: 'it is not valid JSON' }
     }
   }
-  if (!list || typeof list !== 'object' || Array.isArray(list)) return { refused: 'it is not a JSON object' }
-  const had: unknown = Object.prototype.hasOwnProperty.call(list, item.id) ? (list as Record<string, unknown>)[item.id] : undefined
-  // One id can name a skill and a brew package: Skip's own entry for another kind is still someone's hold.
-  const isOwn = typeof had === 'object' && had !== null && (had as { note?: unknown }).note === SKIP_NOTE && (had as { kind?: unknown }).kind === item.kind
-  if (had !== undefined && !isOwn) return { refused: `it already has an entry for ${item.id}` }
-  // exact: only this version; the checker would otherwise hold back every version that starts with it (1.7 → 1.7.1).
-  const entry = { match: item.latest, kind: item.kind, exact: true, note: SKIP_NOTE, since }
-  return { text: `${JSON.stringify({ ...list, [item.id]: entry }, null, 2)}\n` }
+  return isObject(list) ? { list } : { refused: 'it is not a JSON object' }
+}
+
+/** Whether the list's own entry for this id is the one Skip wrote for this kind. */
+function isSkipEntry(list: Record<string, unknown>, id: string, kind: string): boolean {
+  const had = Object.prototype.hasOwnProperty.call(list, id) ? list[id] : undefined
+  return isObject(had) && had.note === SKIP_NOTE && had.kind === kind
 }
 
 export type CheckFailure = 'start' | 'timeout' | 'output'

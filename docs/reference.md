@@ -60,7 +60,12 @@ later version can be skipped too. A file it cannot read, one that is not a JSON 
 for that id stays as it is, and a short message says why; so does a file it cannot write to. The list is keyed by id alone, so a formula and a cask with
 one name share one entry. A relative `knownBroken` path is under your home folder, as the checker reads it. While
 a check runs, Skip is not shown. The rewrite is not atomic: a full disk can leave the file cut short, and the
-checker then reports it as not readable. Delete the entry to undo.
+checker then reports it as not readable.
+
+**Unskip**, under a version you skipped in Known issues, removes the entry Skip wrote for that id and kind, keeps
+the others, and checks again. It removes no entry you wrote. If the list has no entry from Skip for the item (the
+check read another list, say), or it cannot read or write the list, the list stays as it is and a short message
+says why. While a check runs, Unskip is not shown.
 
 ## Your own checks
 
