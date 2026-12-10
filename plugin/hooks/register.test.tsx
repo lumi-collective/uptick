@@ -531,6 +531,18 @@ test('Unskip writes nothing when the list has no entry Skip wrote for it, or can
   await ui.unmount()
 })
 
+test('a formula and a cask held back under one id each get their own Unskip', async ($, on) => {
+  const both = {
+    ...SKIPPED,
+    items: [...SKIPPED.items, { id: 'gh', kind: 'broken', heldKind: 'brew', cask: true, name: 'gh', have: '1', latest: '2', note: 'skipped by you, keeping installed' }],
+  }
+  world(on, { cache: both, checker: JSON.stringify(both) })
+  await start($)
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  expect((await ui.findAll({ type: 'Button' })).map(b => b.key).filter(k => k?.startsWith('unskip:'))).toEqual(['unskip:brew:gh', 'unskip:brew:gh:cask'])
+  await ui.unmount()
+})
+
 test('while a check runs there is no Unskip: the check may have read the list already', async ($, on) => {
   const { clock } = world(on, { cache: SKIPPED, checker: JSON.stringify(SKIPPED), slow: 'checker' })
   await start($)
@@ -554,6 +566,7 @@ test('withoutSkip removes only the entry Skip wrote for that kind', () => {
   expect(withoutSkip(JSON.stringify({ gh: { ...own, note: 'mine' } }), item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
   expect(withoutSkip('{"gh": "2.82.1"}', item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
   expect(withoutSkip(undefined, item)).toEqual({ refused: 'it has no entry Skip wrote for gh' })
+  expect(withoutSkip('{}', { id: 'g\u001b]8;;x\u0007h', heldKind: 'brew' })).toEqual({ refused: 'it has no entry Skip wrote for gh' })
   // An id that names an Object property is only ever an own key.
   expect(withoutSkip('{}', { id: 'constructor', heldKind: 'brew' })).toEqual({ refused: 'it has no entry Skip wrote for constructor' })
   const proto = withoutSkip(`{"__proto__": ${JSON.stringify(own)}, "b": 1}`, { id: '__proto__', heldKind: 'brew' })
@@ -1458,6 +1471,9 @@ test('shownName and middle keep both ends; paneRows fits the list and the confir
   expect(shownName(rows[0]!, rows.slice(0, 1), 25)).toBe('Microsoft Visual C++ 201…')
   // The same id in another kind is another row: a skill and a formula named gh show gh.
   expect(shownName({ id: 'gh', kind: 'skill', name: 'gh' }, [{ id: 'gh', kind: 'brew', name: 'gh' }], 20)).toBe('gh')
+  // An id shown in place of a name is cleaned like the name: a Known issue's id passed no pattern.
+  const hostile = [{ id: 'a\u001b[2Jb', kind: 'broken', name: 'x' }, { id: 'c', kind: 'broken', name: 'x' }]
+  expect(shownName(hostile[0]!, hostile, 20)).toBe('ab')
   const kinds = ['plugin', 'skill', 'brew']
   // RESULT: the heading, the ✓ line, 5 group headers, 5 rows, a detail line, a problem, the margin, the buttons, one spare.
   expect(paneRows(parseResult(JSON.stringify(RESULT)), kinds, 64)).toBe(17)
@@ -1478,8 +1494,9 @@ test('an Info note that does not fit gets a line of its own, and the pane is tal
   expect(texts.filter(t => t.includes(note))).toEqual(Array(9).fill(note))
   expect((await ui.find({ type: 'Text', text: note }))?.props.wrap).toBe('wrap')
   expect(texts.find(t => t.startsWith('   Example Tool 0'))).toMatch(/^ {3}Example Tool 0 +1\.0\.0 → \?$/)
-  // The lines drawn: the heading, the ✓ line, Info's header, 9 rows and 9 notes, the margin and the buttons.
-  expect((w.openArgs[0] as { rows: number }).rows).toBeGreaterThanOrEqual(23)
+  // The heading, the ✓ line, Info's header, 9 rows, 9 notes of two lines each (60 characters in 59 columns), the
+  // margin, the buttons and one spare: the test kit cannot see a row the pane cuts off, so the count is the check.
+  expect((w.openArgs[0] as { rows: number }).rows).toBe(33)
   expect(await ui.find({ key: 'check' })).toBeDefined()
   await ui.unmount()
 })
@@ -1803,6 +1820,19 @@ test('opening again within 5 minutes of a check runs no new one; r still does', 
   expect((await runCommand($)).text).toMatch(/; checking now, the list is in the pane$/)
   await clock.settle()
   expect(checks(w)).toBe(before + 2)
+})
+
+test('an open within 5 minutes, while a check is still under way, says it is checking', async ($, on) => {
+  const { clock } = world(on, { slow: 'checker' })
+  await start($)
+  void runCommand($)
+  await clock.advance(4000) // that check ends
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  void ui.press({ key: 'check' })
+  await clock.advance(1000)
+  expect((await runCommand($)).text).toMatch(/; checking now, /)
+  await clock.settle()
+  await ui.unmount()
 })
 
 test('with fetchOnOpen every open checks, with a fetch', { options: { fetchOnOpen: true } }, async ($, on) => {

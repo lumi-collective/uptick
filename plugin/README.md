@@ -25,7 +25,7 @@ desktop app on macOS or in VS Code. It does not work on claude.ai on the web or 
 ## What it runs, and when
 
 - When the pane opens and the session's own last check is more than 5 minutes old (with fetchOnOpen on,
-  every time), when you press Check now, again after each run of confirmed updates and after a Skip,
+  every time), when you press Check now, again after each run of confirmed updates and after a Skip or an Unskip,
   for a claude -p "/uptick" report, and at a session start when the last check is more than a day old or no check
   has fetched for a day: the bundled checker, with python3 (on Windows, the py launcher). The
   checker asks claude, npm, gh, brew, when uv is in the kinds setting uv (uv tool list --outdated) and, when

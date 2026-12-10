@@ -114,7 +114,7 @@ the skills CLI's own.
 <summary>Everything it runs, reads and passes on</summary>
 
 **Runs to check, installing nothing:** the checker, `plugin/checker/check_updates.py`, with `python3` (on Windows,
-`py -3`): when the pane opens and the session's own last check is more than 5 minutes old, on Check now, after each run of confirmed updates and after a Skip, for
+`py -3`): when the pane opens and the session's own last check is more than 5 minutes old, on Check now, after each run of confirmed updates and after a Skip or an Unskip, for
 `claude -p "/uptick"`, and at a session start when the last check is more than a day old or no check has fetched for
 a day. In the desktop app and VS Code, the session start check comes when the app attaches, just after the start. It asks `claude`, `npm`, `gh`, `brew`, with `uv` in `kinds`
 `uv tool list --outdated --show-version-specifiers --color never` and, with `winget` in `kinds` on Windows,

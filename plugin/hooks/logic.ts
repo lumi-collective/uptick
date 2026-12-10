@@ -221,7 +221,7 @@ export function withoutSkip(text: string | undefined, item: Pick<ToolItem, 'id' 
   const parsed = parseList(text)
   if ('refused' in parsed) return parsed
   const { list } = parsed
-  if (item.heldKind === undefined || !isSkipEntry(list, item.id, item.heldKind)) return { refused: `it has no entry Skip wrote for ${item.id}` }
+  if (item.heldKind === undefined || !isSkipEntry(list, item.id, item.heldKind)) return { refused: `it has no entry Skip wrote for ${clean(item.id)}` } // a broken row's id passed no pattern
   const rest = Object.fromEntries(Object.entries(list).filter(([id]) => id !== item.id))
   return { text: `${JSON.stringify(rest, null, 2)}\n` }
 }
@@ -314,7 +314,8 @@ type Named = Pick<ToolItem, 'id' | 'kind' | 'name'>
 export function shownName(row: Named, rows: readonly Named[], width: number): string {
   const cut = (r: Named) => (r.name.length <= width ? r.name : width <= 0 ? '' : `${r.name.slice(0, width - 1)}…`)
   const own = cut(row)
-  return rows.some(r => (r.id !== row.id || r.kind !== row.kind) && cut(r) === own) ? middle(row.id, width) : own
+  // The id is outside text too: a Known issue's or an Info row's id passed no id pattern.
+  return rows.some(r => (r.id !== row.id || r.kind !== row.kind) && cut(r) === own) ? middle(clean(row.id), width) : own
 }
 
 /** The pane's name and version columns: the name capped at 40 % of the width, the versions after it. */
@@ -329,19 +330,24 @@ export const infoNote = (item: Pick<ToolItem, 'note'>): string => item.note ?? '
 export const noteFits = (item: Pick<ToolItem, 'note'>, nameW: number, verW: number, w: number): boolean =>
   3 + nameW + 2 + verW + 2 + infoNote(item).length <= w
 
-/** The rows the pane asks for at `w` columns: enough for the list and for Update all's confirm step, up to 24. */
+/**
+ * The rows the pane asks for at `w` columns: enough for the list and for Update all's confirm step, up to 36, so
+ * that nine Info rows with notes on lines of their own still leave the buttons in view.
+ */
 export function paneRows(result: CheckResult | null, kinds: readonly string[], w: number): number {
   if (!result) return 14
   const { updatable, broken, info, problems } = sortItems(result, kinds)
   const { nameW, verW } = columnWidths([...updatable, ...broken, ...info], w)
   const headers = new Set(updatable.map(i => i.kind)).size + (broken.length ? 1 : 0) + (info.length ? 1 : 0)
-  // A Known issue's detail and Unskip, and an Info note on a line of its own, each take a line more.
-  const extra = broken.filter(i => i.detail).length + broken.filter(i => i.heldKind).length + info.filter(i => !noteFits(i, nameW, verW, w)).length
+  // An Info note on lines of its own: indented 5, wrapped at the pane's edge.
+  const noteLines = info.filter(i => !noteFits(i, nameW, verW, w)).reduce((n, i) => n + Math.ceil(infoNote(i).length / Math.max(1, w - 5)), 0)
+  // A Known issue's detail and Unskip each take a line more.
+  const extra = broken.filter(i => i.detail).length + broken.filter(i => i.heldKind).length + noteLines
   // The heading, the ✓ line, the action row and its margin, and one for a wrapped problem or detail line.
   const list = 5 + headers + updatable.length + broken.length + info.length + extra + problems.length + result.skipped.length
   // The heading, up to six commands of two lines each, the then and skips lines, the buttons, their margin and the hint.
   const confirm = updatable.length > 1 ? 8 + 2 * Math.min(updatable.length, 6) : 0
-  return Math.min(24, Math.max(list, confirm))
+  return Math.min(36, Math.max(list, confirm))
 }
 
 /** The last non-empty line of a command's output, as one safe line. */

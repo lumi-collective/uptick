@@ -203,7 +203,8 @@ async function startCheck($: Engine, isFetch: boolean) {
     const out = await runChecker($, isFetch)
     if ('result' in out) {
       await publish($, out.result)
-      checkedAt = await $.clock.now()
+      const at = await $.clock.now()
+      checkedAt = at
     }
     await update($, checkErrorA, () => ('error' in out ? out.error : null))
   } catch (err) {
@@ -245,10 +246,12 @@ async function openPane($: Engine): Promise<boolean> {
   await update($, whereA, () => (opened.isPlaced ? 'pane' : 'band'))
   // A result of a few minutes ago is shown as it is: a check hides Update and Skip until it ends. `r` checks anyway.
   const now = await $.clock.now()
+  const check = await read($, checkA)
   const isFresh = checkedAt !== undefined && checkedAt <= now && now - checkedAt < FIVE_MINUTES
-  const isChecking = !isRunning(run) && (config.options.fetchOnOpen === true || !isFresh)
-  if (isChecking) inBackground(startCheck($, config.options.fetchOnOpen === true))
-  return isChecking
+  if (isRunning(run)) return false
+  const isStarting = config.options.fetchOnOpen === true || !isFresh
+  if (isStarting) inBackground(startCheck($, config.options.fetchOnOpen === true))
+  return isStarting || check !== null
 }
 
 async function patchStep($: Engine, index: number, patch: Partial<Step>) {
@@ -429,8 +432,8 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
   // Columns: name capped at 40 % of the width, then versions, then the tag or note. A run's steps count
   // too: after the check that follows a run, the updated items are no longer in the list.
   // A step made before steps kept their id (a reload over an older version) goes by its name.
-  const stepsOf = (run?.steps ?? []).map(s => ({ ...s, id: s.id ?? s.name }))
-  const rowsOf = [...sorted.updatable, ...sorted.broken, ...sorted.info, ...stepsOf]
+  const asRow = (s: Step) => ({ ...s, id: s.id ?? s.name })
+  const rowsOf = [...sorted.updatable, ...sorted.broken, ...sorted.info, ...(run?.steps ?? []).map(asRow)]
   const { nameW, verW } = columnWidths(rowsOf, w)
   const nameIn = (row: { id: string; kind: string; name: string }, width: number) => shownName(row, rowsOf, width)
 
@@ -535,12 +538,12 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
   const infoRow = (item: ToolItem) => {
     const note = infoNote(item)
     const versions = `${item.have} → ${item.latest}`
-    if (w < 40) return <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w)}`}</Text>
+    if (w < 40) return <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w - 3)}`}</Text>
     if (w < 60) {
       const isApart = 5 + versions.length + 2 + note.length > w
       return (
         <Box flexDirection="column">
-          <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w)}`}</Text>
+          <Text dimColor wrap="truncate-end">{`   ${nameIn(item, w - 3)}`}</Text>
           <Text dimColor wrap="truncate-end">{`     ${versions}${isApart ? '' : `  ${note}`}`}</Text>
           {isApart ? noteLine(note) : null}
         </Box>
@@ -563,7 +566,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
     <Box flexDirection="column">
       <Text wrap="truncate-end">
         {'   '}
-        <Text color="warning">!</Text> {w < 60 ? nameIn(item, w) : fit(nameIn(item, Math.max(1, nameW - 2)), Math.max(1, nameW - 2))}
+        <Text color="warning">!</Text> {w < 60 ? nameIn(item, w - 5) : fit(nameIn(item, Math.max(1, nameW - 2)), Math.max(1, nameW - 2))}
         {w < 60 ? null : <Text dimColor>{`  ${fit(`${item.have} → ${item.latest}`, verW)}  `}</Text>}
         {w < 60 ? null : (
           <Text dimColor italic>
@@ -581,7 +584,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
       {/* Only under a version Skip held back. No hotkey, as with Skip; a check under way may have read the list already. */}
       {item.heldKind && !check ? (
         <Box paddingLeft={5}>
-          <Button key={`unskip:${item.heldKind}:${item.id}`} plain label="Unskip" onPress={() => unskipVersion($, item)} />
+          <Button key={`unskip:${keyOf({ ...item, kind: item.heldKind })}`} plain label="Unskip" onPress={() => unskipVersion($, item)} />
         </Box>
       ) : null}
     </Box>
@@ -612,13 +615,13 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
 
   const plainRow = (item: ToolItem) => (
     <Text dimColor wrap="truncate-end">
-      {w < 60 ? `  ${nameIn(item, w)}` : `  ${fit(nameIn(item, nameW), nameW)}  ${item.have} → ${item.latest}`}
+      {w < 60 ? `  ${nameIn(item, w - 2)}` : `  ${fit(nameIn(item, nameW), nameW)}  ${item.have} → ${item.latest}`}
     </Text>
   )
 
   const stepRow = (step: Step, isDone: boolean) => {
-    const row = { ...step, id: step.id ?? step.name }
-    const name = w < 40 ? nameIn(row, w) : fit(nameIn(row, nameW), nameW)
+    const row = asRow(step)
+    const name = w < 40 ? nameIn(row, w - 4) : fit(nameIn(row, nameW), nameW)
     const glyph =
       step.status === 'ok' ? <Text color="success">✓</Text> : step.status === 'failed' ? <Text color="error">✗</Text> : <Text dimColor>{step.status === 'running' ? '…' : '·'}</Text>
     const word =
