@@ -602,9 +602,12 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
     )
   }
 
+  // A step's output, and a failed one's command even with none.
+  const hasOutput = (s: Step) => s.status === 'failed' || !!s.log
+
   if (run && view.name === 'output') {
     const log = run.steps
-      .filter(s => s.status === 'failed')
+      .filter(hasOutput)
       .map(s => `$ ${s.argv.join(' ')}\n${s.log ?? ''}`)
       .join('\n\n')
     return (
@@ -639,7 +642,7 @@ async function draw($: Engine, e: DrawInput, isBand: boolean) {
         ) : null}
         {actions(
           ...failedSteps.slice(0, 9).map((s, i) => <Button key={`retry:${s.key}`} plain {...digit(i)} label={`Retry ${s.name}`} onPress={() => confirmFor([s.key])} />),
-          failedSteps.length ? <Button key="output" plain hotkey="o" label="Show output" onPress={() => setView({ name: 'output' })} /> : null,
+          run.steps.some(hasOutput) ? <Button key="output" plain hotkey="o" label="Show output" onPress={() => setView({ name: 'output' })} /> : null,
           okKinds.has('plugin') ? <Button key="reload" plain hotkey="l" label="Reload plugins" onPress={() => reloadPlugins($)} /> : null,
           <Button key="back" plain hotkey="b" label="Back" onPress={() => setView({ name: 'list' })} />,
           check ? null : checkNow, // the re-check after the run is under way: a press would be dropped

@@ -524,6 +524,21 @@ test('a failed update shows its last error line, a retry goes through confirm ag
   await ui.unmount()
 })
 
+test('o shows the output of an update that worked too', async ($, on) => {
+  const { clock, w } = world(on)
+  await start($)
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  await ui.press({ key: 'item:brew:gh' })
+  await clock.advance(1000)
+  w.allowUpdates = true
+  await ui.press({ key: 'confirm' })
+  expect((await ui.find({ key: 'output' }))?.props).toMatchObject({ hotkey: 'o', label: 'Show output' })
+  await ui.press({ key: 'output' })
+  expect((await ui.find({ type: 'Code' }))?.props.source).toBe('$ brew upgrade gh\nupdated gh')
+  await clock.settle()
+  await ui.unmount()
+})
+
 test('running: a progress list with the elapsed time; Stop skips what is still queued', async ($, on) => {
   const { clock, w } = world(on, { slow: 'lint-helper@community' })
   await start($)

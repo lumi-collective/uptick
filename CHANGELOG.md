@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `o` shows the output of every update in the run, also the ones that worked. Before, it showed only a failed
+  update's output.
+
 ## 0.4.1
 
 - After an update, **Back** returns to the list. Before, the way back was **Check now**, which checks everything

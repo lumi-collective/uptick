@@ -225,7 +225,7 @@ left out is named in one problem row, and the result and the cache still come ou
   pinned `ref` is compared at that ref, as the skills CLI does.
 - A cask that needs an administrator password fails in the pane; run `brew upgrade --cask <id>` in a
   terminal.
-- An update shows a timer, not its live output; the full output is under `o` after a failure.
+- An update shows a timer, not its live output; the full output is under `o` when the run ends.
 - `s` stops after the current item: stopping Homebrew halfway can leave a broken install.
 
 ## Customize it with Claude
