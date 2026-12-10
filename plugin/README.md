@@ -24,8 +24,7 @@ desktop app on macOS or in VS Code. It does not work on claude.ai on the web or 
 
 ## What it runs, and when
 
-- When the pane opens and the session's own last check is more than 5 minutes old (with fetchOnOpen on,
-  every time), when you press Check now, again after each run of confirmed updates and after a Skip or an Unskip,
+- When the pane opens and the session's own last check is more than 5 minutes old, when you press Check now, again after each run of confirmed updates and after a Skip or an Unskip,
   for a claude -p "/uptick" report, and at a session start when the last check is more than a day old or no check
   has fetched for a day: the bundled checker, with python3 (on Windows, the py launcher). The
   checker asks claude, npm, gh, brew, when uv is in the kinds setting uv (uv tool list --outdated) and, when
@@ -33,8 +32,8 @@ desktop app on macOS or in VS Code. It does not work on claude.ai on the web or 
   latest versions. When vulns is in the kinds setting, once a day per target (an hour after a
   failed scan), it also runs brew vulns, npm ls -g and osv-scanner on the global npm tree and the lockfiles
   it found, with an empty osv-scanner config of its own, so that a scanned folder's config cannot hide a
-  finding. It installs nothing; with Check now, at a session start when no check has fetched for a day, or on
-  every open if you turn on fetchOnOpen, it first refreshes marketplace and Homebrew metadata.
+  finding. It installs nothing; with Check now, or at a session start when no check has fetched for a day, it
+  first refreshes marketplace and Homebrew metadata.
 - Only after you press Update in the confirm step: one fixed command per item, built from a template and
   the item's name, which must match a strict pattern. A plugin updates through claude, a skill through
   npx running the skills CLI (pinned to version 1.13.1), a Homebrew package through brew, a uv tool
@@ -94,9 +93,8 @@ known-broken path and your extra check command to the checker.
 
 Uptick itself sends nothing anywhere and has no telemetry. The programs it starts fetch what they need:
 the npm registry for the newest Claude Code version on your release channel; the GitHub API through gh for skill folders and plugin
-manifests; your marketplaces and Homebrew when you check now, when the daily check runs, at a session start
-when no check has fetched for a day (tried again at a later start if the network was down), or on every open
-with fetchOnOpen on; whatever your own extra check command fetches; and whatever an update you confirm
+manifests; your marketplaces and Homebrew when you check now, when the daily check runs, or at a session start
+when no check has fetched for a day (tried again at a later start if the network was down); whatever your own extra check command fetches; and whatever an update you confirm
 downloads. Skill updates run with DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1, which turn off the skills CLI's own
 telemetry. They also turn off the check the skills CLI makes against the security audits on skills.sh before
 an update.

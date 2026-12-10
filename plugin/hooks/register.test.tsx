@@ -1835,17 +1835,6 @@ test('an open within 5 minutes, while a check is still under way, says it is che
   await ui.unmount()
 })
 
-test('with fetchOnOpen every open checks, with a fetch', { options: { fetchOnOpen: true } }, async ($, on) => {
-  const { clock, w } = world(on)
-  await start($)
-  await clock.settle()
-  const before = checks(w)
-  expect((await runCommand($)).text).toMatch(/; checking now, /)
-  await clock.settle()
-  expect(checks(w)).toBe(before + 1)
-  expect(w.ran.at(-1)).toContain('--fetch')
-})
-
 test('a time ahead of the clock, which was set back since, does not hold the session-start check off', async ($, on) => {
   const { clock, w } = world(on, { cache: { ...RESULT, checkedAt: '2026-10-23T09:12:00+02:00' } })
   await start($)

@@ -40,12 +40,6 @@
       "description": "band: a line above the prompt when updates exist; status: a status line entry; off: nothing.",
       "default": "band",
       "options": ["band", "status", "off"]
-    },
-    "fetchOnOpen": {
-      "type": "boolean",
-      "title": "Fetch on open",
-      "description": "Refresh marketplace and Homebrew metadata each time the pane opens (slow). Off: a session start fetches when no check has for a day, or press r (Check now) in the pane.",
-      "default": false
     }
   }
 }

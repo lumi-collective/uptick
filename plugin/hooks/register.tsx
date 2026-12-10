@@ -249,9 +249,8 @@ async function openPane($: Engine): Promise<boolean> {
   const check = await read($, checkA)
   const isFresh = checkedAt !== undefined && checkedAt <= now && now - checkedAt < FIVE_MINUTES
   if (isRunning(run)) return false
-  const isStarting = config.options.fetchOnOpen === true || !isFresh
-  if (isStarting) inBackground(startCheck($, config.options.fetchOnOpen === true))
-  return isStarting || check !== null
+  if (!isFresh) inBackground(startCheck($, false))
+  return !isFresh || check !== null
 }
 
 async function patchStep($: Engine, index: number, patch: Partial<Step>) {

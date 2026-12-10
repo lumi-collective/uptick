@@ -73,7 +73,6 @@ In `/config`, or at install with `--config <key>=<value>`:
 | `knownBroken` | `${XDG_CONFIG_HOME:-~/.config}/uptick/known-broken.json`, if it exists | [upstream versions to hold back](docs/reference.md#known-broken-list); **Skip** adds to it |
 | `checkCommand` | empty | [your own check](docs/reference.md#your-own-checks), merged into the list |
 | `hint` | `band` | `band`: a line above the prompt; `status`: an entry in the status line; `off` |
-| `fetchOnOpen` | `false` | fetch metadata every time the pane opens (slow) |
 
 ## Check it works
 
@@ -103,7 +102,7 @@ the focus.
   `brew vulns` and `osv-scanner`: the names and versions of your Homebrew formulae, global npm packages, Appium and
   plugin dependencies, and of the packages in the lockfiles of the repositories in `scan-repos.json`; `brew vulns` also
   downloads Homebrew's public advisory list from formulae.brew.sh and raw.githubusercontent.com;
-- with **Check now**, `fetchOnOpen`, `uptick-check`, or at a session start when no check has fetched for a day (tried
+- with **Check now**, `uptick-check`, or at a session start when no check has fetched for a day (tried
   again at a later start if the network was down): `claude plugin marketplace update` per marketplace, `brew update`;
 - whatever your `checkCommand` fetches, and, when you confirm an update, whatever that tool fetches.
 
@@ -123,7 +122,7 @@ a day. In the desktop app and VS Code, the session start check comes when the ap
 With `vulns` in `kinds`, once a day per target (an hour after a failed scan), it runs
 `brew vulns --json`, `npm ls -g --all --json` and `osv-scanner scan source` on the global npm tree and the lockfiles
 it found, with an empty config so that a scanned folder's `osv-scanner.toml` cannot hide a finding. With Check now,
-`fetchOnOpen`, or at a session start when no check has fetched for a day, it first runs
+or at a session start when no check has fetched for a day, it first runs
 `claude plugin marketplace update` and `brew update`.
 
 **Runs only after you confirm:** one fixed command per item, from the table above, as an argument list without a
