@@ -44,7 +44,7 @@ version to your [known-broken list](docs/reference.md#known-broken-list), and th
 a newer one comes. Delete its entry in that file to undo.
 
 Other keys: `s` stop after the current item, `r` check now (fetches metadata first), `l` type `/reload-plugins`, `o`
-and `b` a failed update's output and back, `q` close; `ctrl+x tab` gives the pane the keyboard. A line above the
+show a failed update's output, `b` back (from that output, or from the result to the list), `q` close; `ctrl+x tab` gives the pane the keyboard. A line above the
 prompt says when updates wait; **Hide** keeps it away until the list changes.
 
 ## What it checks

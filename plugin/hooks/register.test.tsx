@@ -320,6 +320,12 @@ test('nothing updates without the confirm press; the confirm runs exactly one ar
   await ui.press({ key: 'reload' })
   expect(w.filled).toEqual(['/reload-plugins'])
   expect(w.commands).toEqual([])
+  // Back returns to the list without another fetch or update.
+  expect((await ui.find({ key: 'back' }))?.props).toMatchObject({ hotkey: 'b', label: 'Back' })
+  const ran = w.ran.length
+  await ui.press({ key: 'back' })
+  expect(await ui.find({ key: 'item:brew:gh' })).toBeDefined()
+  expect(w.ran.length).toBe(ran)
   await ui.unmount()
 })
 
