@@ -4,6 +4,9 @@
 
 - `o` shows the output of every update in the run, also the ones that worked. Before, it showed only a failed
   update's output.
+- Opening the pane checks again only if the session's own last check is more than 5 minutes old. While a check
+  runs, the pane offers no Update and no Skip. `r` (Check now) still checks at once, and with `fetchOnOpen` on every
+  open checks as before. A reload, such as after a change in `/config`, starts the count afresh.
 
 ## 0.4.1
 

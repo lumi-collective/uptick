@@ -1535,6 +1535,45 @@ test('/uptick answers in one line: the list is in the pane, not in the conversat
   await clock.settle()
 })
 
+test('opening again within 5 minutes of a check runs no new one; r still does', async ($, on) => {
+  const { clock, w } = world(on)
+  await start($)
+  expect((await runCommand($)).text).toMatch(/; checking now, /)
+  await clock.settle()
+  const before = checks(w)
+  expect(before).toBe(1)
+  await clock.advance(60_000)
+  expect((await runCommand($)).text).toBe('Uptick: 3 available (checked 09:12); the list is in the pane')
+  await clock.settle()
+  expect(checks(w)).toBe(before)
+  const ui = await $.ui.mount({ ...pane(68), surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /^Uptick/ }))?.text).toBe('Uptick · 3 available · checked 09:12') // not checking…
+  await ui.press({ key: 'check' })
+  await clock.settle()
+  expect(checks(w)).toBe(before + 1)
+  await ui.press({ key: 'close' })
+  await ui.unmount()
+  await clock.advance(4 * 60_000)
+  await runCommand($)
+  await clock.settle()
+  expect(checks(w)).toBe(before + 1) // 4 minutes after r's check
+  await clock.advance(60_000)
+  expect((await runCommand($)).text).toMatch(/; checking now, the list is in the pane$/)
+  await clock.settle()
+  expect(checks(w)).toBe(before + 2)
+})
+
+test('with fetchOnOpen every open checks, with a fetch', { options: { fetchOnOpen: true } }, async ($, on) => {
+  const { clock, w } = world(on)
+  await start($)
+  await clock.settle()
+  const before = checks(w)
+  expect((await runCommand($)).text).toMatch(/; checking now, /)
+  await clock.settle()
+  expect(checks(w)).toBe(before + 1)
+  expect(w.ran.at(-1)).toContain('--fetch')
+})
+
 test('a time ahead of the clock, which was set back since, does not hold the session-start check off', async ($, on) => {
   const { clock, w } = world(on, { cache: { ...RESULT, checkedAt: '2026-10-23T09:12:00+02:00' } })
   await start($)

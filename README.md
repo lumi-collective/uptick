@@ -33,8 +33,8 @@ check, and a check whose tool is missing is skipped: **npm** for Claude Code's n
 
 ## Using it
 
-`/uptick` opens the pane with the last result and checks again in the background; its reply in the conversation is
-one line. A new session also checks in the background, fetching metadata first, when no check has fetched for a day.
+`/uptick` opens the pane with the last result. If the session's own last check is more than 5 minutes old, it
+checks again in the background. Its reply in the conversation is one line. A new session also checks in the background, fetching metadata first, when no check has fetched for a day.
 The result shows in the pane and the line above the prompt, not in the conversation.
 
 Pick an item with `1`–`9`, or all with `a`. The confirm step shows each command as it will run (with more than six,
@@ -114,7 +114,7 @@ the skills CLI's own.
 <summary>Everything it runs, reads and passes on</summary>
 
 **Runs to check, installing nothing:** the checker, `plugin/checker/check_updates.py`, with `python3` (on Windows,
-`py -3`): when the pane opens, on Check now, after each run of confirmed updates and after a Skip, for
+`py -3`): when the pane opens and the session's own last check is more than 5 minutes old, on Check now, after each run of confirmed updates and after a Skip, for
 `claude -p "/uptick"`, and at a session start when the last check is more than a day old or no check has fetched for
 a day. In the desktop app and VS Code, the session start check comes when the app attaches, just after the start. It asks `claude`, `npm`, `gh`, `brew`, with `uv` in `kinds`
 `uv tool list --outdated --show-version-specifiers --color never` and, with `winget` in `kinds` on Windows,

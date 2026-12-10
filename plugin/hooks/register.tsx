@@ -32,6 +32,7 @@ import {
 const PANE = 'uptick'
 const TITLE = 'Uptick'
 const COMMAND = 'uptick'
+const FIVE_MINUTES = 300_000
 const TEN_MINUTES = 600_000
 const FIFTEEN_MINUTES = 900_000
 const SCOPE: Record<string, string> = { plugin: 'plugins', skill: 'skills', brew: 'Homebrew', uv: 'uv tools', winget: 'winget packages' }
@@ -64,6 +65,9 @@ const config: { options: PluginOptions; kinds: string[]; hasSurface: boolean; is
 }
 let ticker: Timer | undefined
 let cacheTimer: Timer | undefined
+// When this module's own last check gave a result. Not the cache's time: a reload (a /config change, a new kind)
+// is a new module, and its first open checks.
+let checkedAt: number | undefined
 
 // The engine names no platform; Windows sets OS, and has USERPROFILE where it has no HOME.
 async function isWindows($: Engine): Promise<boolean> {
@@ -187,7 +191,10 @@ async function startCheck($: Engine, isFetch: boolean) {
     await update($, checkErrorA, () => null)
     startTicker($)
     const out = await runChecker($, isFetch)
-    if ('result' in out) await publish($, out.result)
+    if ('result' in out) {
+      await publish($, out.result)
+      checkedAt = await $.clock.now()
+    }
     await update($, checkErrorA, () => ('error' in out ? out.error : null))
   } catch (err) {
     await update($, checkErrorA, () => ({ text: clean(message(err)), hint: '' }))
@@ -214,7 +221,8 @@ async function checkIfDue($: Engine, cached: CheckResult | null) {
   inBackground(startCheck($, isFetch))
 }
 
-async function openPane($: Engine) {
+/** Opens the pane; says whether a check started (or one under way goes on). */
+async function openPane($: Engine): Promise<boolean> {
   const run = await read($, runA)
   if (!isRunning(run)) {
     await update($, runA, () => null)
@@ -227,7 +235,12 @@ async function openPane($: Engine) {
   const opened = await $.ui.open({ id: PANE, title: TITLE, focus: true, rows, columns: 64 })
   // Not placed (no surface that places panes): the pane's tree draws in the band instead.
   await update($, whereA, () => (opened.isPlaced ? 'pane' : 'band'))
-  if (!isRunning(run)) inBackground(startCheck($, config.options.fetchOnOpen === true))
+  // A result of a few minutes ago is shown as it is: a check hides Update and Skip until it ends. `r` checks anyway.
+  const now = await $.clock.now()
+  const isFresh = checkedAt !== undefined && checkedAt <= now && now - checkedAt < FIVE_MINUTES
+  const isChecking = !isRunning(run) && (config.options.fetchOnOpen === true || !isFresh)
+  if (isChecking) inBackground(startCheck($, config.options.fetchOnOpen === true))
+  return isChecking
 }
 
 async function patchStep($: Engine, index: number, patch: Partial<Step>) {
@@ -938,9 +951,7 @@ async function onCommandRun($: Engine, e: Args<'command.run'>, next: Next<'comma
     return { text: report(out.result, config.kinds, true, now, onWindows) }
   }
   const cached = await read($, resultA)
-  const run = await read($, runA)
-  const isChecking = !isRunning(run) // openPane starts a check unless a run goes on
-  await openPane($)
+  const isChecking = await openPane($)
   const now = await $.clock.now()
   const where = await read($, whereA)
   // One line: the list is in the pane, so the conversation does not carry it.
