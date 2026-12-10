@@ -173,10 +173,10 @@ folders, before `PATH`, runs the checker with `--fetch` unless you pass `--no-fe
 | | Status |
 |---|---|
 | macOS, terminal | used daily |
-| Windows, terminal | tried with Uptick 0.2.0 in a non-admin session: the pane, the confirm step, one skill update (its hash changed in the lock file), `claude -p "/uptick"`, and the vulnerability scan with osv-scanner 2.7.0 from winget worked. So did Update all, with 17 skills and one plugin. No Homebrew |
+| Windows, terminal | tried with Uptick 0.2.0 in a non-admin session: the pane, the confirm step, one skill update (its hash changed in the lock file), `claude -p "/uptick"`, and the vulnerability scan with osv-scanner 2.7.0 from winget worked. So did Update all, with 17 skills and one plugin. With 0.4.1, the winget list and a winget update worked. No Homebrew |
 | Linux | the tests pass in CI; not tried in a session. No casks |
-| Desktop app | tried in the local session with the Claude app 18.57950: the line above the prompt, `/uptick` and the pane worked. An update from the pane is not tried yet |
-| VS Code extension | tried with extension 2.1.332: the same as in the desktop app. An update from the pane is not tried yet. In VS Code's terminal, Uptick runs as in any terminal |
+| Desktop app | tried in the local session with the Claude app 18.57950: the line above the prompt, `/uptick` and the pane worked, on macOS and Windows. A winget update from the pane worked on Windows; no update is tried on macOS |
+| VS Code extension | tried on macOS with extension 2.1.332: the line above the prompt, `/uptick` and the pane worked. An update from the pane is not tried yet. In VS Code's terminal, Uptick runs as in any terminal |
 | claude.ai (web, mobile) and Cowork | not supported: the plugin does not install there |
 
 Use Claude Code from the stable channel or newer. CI runs 9 jobs: the checker
@@ -186,7 +186,7 @@ Code on Linux and Windows and on the stable Claude Code on Linux.
 ## Limits
 
 - No other package managers (scoop, choco, apt, pacman, nix, pip); add one with `checkCommand`.
-- winget packages are not tried on a Windows PC yet; the tests run on synthetic tables. A package whose id winget
+- winget is tried on one Windows PC (winget 1.30), with ASCII package names only. A package whose id winget
   cuts short (it ends in `…`) is shown as `not compared`, never offered. A package whose installed version winget cannot
   tell is left out: the check does not pass `--include-unknown`. A package whose publisher asks winget to
   update it only by name (winget's explicit-targeting table) is shown as `not compared`, never offered; packages

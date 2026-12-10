@@ -17,9 +17,10 @@ It needs Python 3.9 or newer on that
 computer (on macOS: xcode-select --install; on Windows: winget install -e --id Python.Python.3.13, or
 python.org with its py launcher). In a terminal on macOS it is used daily. On Windows, with Uptick 0.2.0, the pane,
 the confirm step, one skill update from the pane, Update all, the claude -p report and the vulnerability scan
-worked in a terminal; Homebrew is not available there. On Linux its tests pass in CI; it has not been tried in a session.
+worked in a terminal; with 0.4.1, a winget update worked too. Homebrew is not available there. On Linux its tests pass in CI; it has not been tried in a session.
 In the local session of the desktop app and in the VS Code extension, the line above the prompt, /uptick and the
-pane worked. An update from the pane is not tried there yet. It does not work on claude.ai on the web or on mobile, or in Cowork.
+pane worked. A winget update from the pane worked in the desktop app on Windows; updates are not tried in the
+desktop app on macOS or in VS Code. It does not work on claude.ai on the web or on mobile, or in Cowork.
 
 ## What it runs, and when
 
