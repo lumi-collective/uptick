@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - `o` shows the output of every update in the run, also the ones that worked. Before, it showed only a failed
   update's output.

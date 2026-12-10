@@ -1,7 +1,7 @@
 {
   "name": "uptick",
   "displayName": "Uptick",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "description": "Lists updates for Claude Code, plugins, skills-CLI skills, Homebrew, uv tools and winget packages in a pane, and runs one only after you confirm it.",
   "author": { "name": "trustmeimlumi", "url": "https://github.com/trustmeimlumi" },
   "homepage": "https://github.com/lumi-collective/uptick",
