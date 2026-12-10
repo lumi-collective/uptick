@@ -22,7 +22,8 @@ your installed plugins. Install osv-scanner with `brew install osv-scanner`, or 
 `winget install --exact --id Google.OSVScanner`; without it, those targets are skipped and the list says so.
 
 An update row whose installed version was found vulnerable in the last two days says how many and how bad
-(`3 vulns (high)`): the update replaces that version. A finding with no update to offer is counted in the checked list
+(`3 vulns (high)`): the update replaces that version. The line above the prompt (from 40 columns) and the status
+line count such updates (`2 vulnerable`). If you hid that line, a new finding for an update brings it back. A finding with no update to offer is counted in the checked list
 only, never a row of its own: a row always comes with a command. A target that fails to scan is a problem row that
 says why and when its last good result was.
 

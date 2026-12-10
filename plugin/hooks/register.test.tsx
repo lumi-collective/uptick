@@ -70,6 +70,8 @@ type World = {
   toasts: string[]
   /** What the checker prints from now on, or `deny:<reason>`. */
   checker: string
+  /** Each text set in the status line. */
+  status: (string | undefined)[]
 }
 
 // The roster of attached surfaces, which the engine keeps and the test kit does not. A terminal session has the
@@ -95,7 +97,7 @@ function world(
 ) {
   const clock = mock.clock(on, { now: NOW })
   mock.store(on)
-  const w: World = { cache, allowUpdates: false, ran: [], cwds: [], inits: [], opened: 0, openArgs: [], isShown: true, registered: [], filled: [], commands: [], updates: () => w.ran.filter(isUpdate), isEnvGone: false, files, written: [], writeDeny: '', toasts: [], checker }
+  const w: World = { cache, allowUpdates: false, ran: [], cwds: [], inits: [], opened: 0, openArgs: [], isShown: true, registered: [], filled: [], commands: [], updates: () => w.ran.filter(isUpdate), isEnvGone: false, files, written: [], writeDeny: '', toasts: [], checker, status: [] }
   surfaces = []
   on('env.get', (_, e) => (w.isEnvGone ? { deny: 'environment gone' } : { value: env[e.name] }))
   // The engine hands fs.read and fs.write the host's absolute path: on Windows with a drive letter and backslashes.
@@ -134,7 +136,10 @@ function world(
     return { text: '' }
   })
   on('ui.panes', () => ({ value: [{ id: 'uptick', title: 'Uptick', isShown: w.isShown, isFocused: w.isShown, isPlaced }] }))
-  on('ui.status', () => ({ value: undefined }))
+  on('ui.status', (_, e) => {
+    w.status.push(e.text)
+    return { value: undefined }
+  })
   on('ui.toast', (_, e) => {
     w.toasts.push(e.text)
     return { value: undefined }
@@ -1512,6 +1517,40 @@ test('a row with known vulnerabilities says how many and how bad, in one and two
   expect(report(parseResult(JSON.stringify(VULNS)), parseKinds('plugin,skill,brew'), false, NOW)).toContain(
     '  ↑ lint-helper@community 1.4.0 → 1.5.0  ! 3 vulns (high)\n      claude plugin update lint-helper@community',
   )
+})
+
+test('the band counts the vulnerable updates from 40 columns', async ($, on) => {
+  world(on, { cache: VULNS, checker: JSON.stringify(VULNS) })
+  await start($)
+  const bandText = async (bodyColumns: number) => {
+    const ui = await $.ui.mount({ ...band({ bodyColumns }), surface: 'terminal' })
+    const text = (await ui.find({ type: 'Text', text: /↑/ }))?.text
+    const flag = (await ui.findAll({ type: 'Text' })).find(t => t.text === '2 vulnerable')
+    await ui.unmount()
+    return [text, flag?.props.color]
+  }
+  expect(await bandText(100)).toEqual(['↑ 3 tool updates · 2 vulnerable · Plugins 1 · Skills 1 · Homebrew 1', 'error'])
+  expect(await bandText(50)).toEqual(['↑ 3 tool updates · 2 vulnerable', 'error'])
+  expect(await bandText(36)).toEqual(['↑ 3', undefined])
+})
+
+test('the status line counts the vulnerable updates', { options: { hint: 'status' } }, async ($, on) => {
+  const { w } = world(on, { cache: VULNS, checker: JSON.stringify(VULNS) })
+  await start($)
+  expect(w.status.at(-1)).toBe('↑ 3 tool updates · 2 vulnerable · /uptick')
+})
+
+test('a band hidden for its updates comes back when one of them is found vulnerable', async ($, on) => {
+  const { clock, w } = world(on)
+  await start($)
+  const ui = await $.ui.mount({ ...band(), surface: 'terminal' })
+  await ui.press({ key: 'hide' })
+  await ui.unmount()
+  w.cache = { ...VULNS, checkedAt: '2026-10-21T09:50:00+02:00' } // the same versions, a new finding
+  await clock.advance(900_000)
+  const again = await $.ui.mount({ ...band(), surface: 'terminal' })
+  expect((await again.find({ type: 'Text', text: /↑/ }))?.text).toMatch(/^↑ 3 tool updates · 2 vulnerable/)
+  await again.unmount()
 })
 
 test('parseResult keeps vulns only in the checker shape', () => {

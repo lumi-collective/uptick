@@ -24,6 +24,7 @@ import {
   signature,
   sortItems,
   UPDATE_ENV,
+  vulnerableText,
   vulnsText,
   when,
   withoutSkip,
@@ -126,8 +127,10 @@ async function publish($: Engine, result: CheckResult) {
   // A fetch that reached the network, ours or a scheduled one: the next session start fetches a day later.
   if (result.fetched && !hasOffline(result.problems)) await $.store.set('fetchedAt', Date.parse(result.checkedAt) || 0)
   if (config.options.hint === 'status') {
-    const n = sortItems(result, config.kinds).updatable.length
-    $.ui.status(n ? `↑ ${n} tool update${n === 1 ? '' : 's'} · /uptick` : undefined)
+    const { updatable } = sortItems(result, config.kinds)
+    const n = updatable.length
+    const vulnerable = vulnerableText(updatable)
+    $.ui.status(n ? `↑ ${n} tool update${n === 1 ? '' : 's'}${vulnerable ? ` · ${vulnerable}` : ''} · /uptick` : undefined)
   }
 }
 
@@ -873,6 +876,7 @@ async function bandRow($: Engine, e: RenderInput<'AbovePrompt'>) {
     await $.store.set('hiddenFor', sig)
   }
   const n = updatable.length
+  const vulnerable = vulnerableText(updatable)
   const now = await $.clock.now()
   const checkedAt = Date.parse(result.checkedAt)
   const problems = sorted.problems.filter(p => p.offline !== true).length
@@ -891,6 +895,7 @@ async function bandRow($: Engine, e: RenderInput<'AbovePrompt'>) {
       <Text wrap="truncate-end">
         <Text color="warning">↑</Text> {n}
         {w < 40 ? '' : ` tool update${n === 1 ? '' : 's'}`}
+        {w < 40 || !vulnerable ? null : [' · ', <Text color="error">{vulnerable}</Text>]}
         {tail.length ? <Text dimColor>{` · ${tail.join(' · ')}`}</Text> : null}
       </Text>
       <Box flexGrow={1} />

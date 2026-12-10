@@ -139,9 +139,15 @@ export function sortItems(result: CheckResult | null, kinds: readonly string[]):
   return out
 }
 
-/** Which updates the band was hidden for: it shows again when this changes. */
+/** Which updates the band was hidden for: it shows again when this changes, a new vulnerability finding included. */
 export const signature = (items: readonly ToolItem[]): string =>
-  items.map(i => `${keyOf(i)}@${i.latest}`).sort().join('|')
+  items.map(i => `${keyOf(i)}@${i.latest}${i.vulns ? '!' : ''}`).sort().join('|')
+
+/** `2 vulnerable`: the updates that replace a vulnerable version; '' for none. */
+export const vulnerableText = (items: readonly ToolItem[]): string => {
+  const n = items.filter(i => i.vulns).length
+  return n ? `${n} vulnerable` : ''
+}
 
 export const hasOffline = (problems: readonly Problem[]): boolean => problems.some(p => p.offline === true)
 

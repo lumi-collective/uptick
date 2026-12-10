@@ -13,6 +13,9 @@
 - Unskip takes a Skip back. It sits under a version you skipped, in Known issues, and has no hotkey. It removes
   the entry Skip wrote from your known-broken list and checks again, so the item can update again. It leaves
   entries you wrote alone.
+- With the vulnerability scan on, the line above the prompt and the status line count the updates that replace a
+  vulnerable version (`2 vulnerable`). The line shows the count from 40 columns. If you hid the line, a new finding
+  for an update brings it back.
 
 ## 0.4.1
 

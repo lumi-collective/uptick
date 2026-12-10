@@ -45,7 +45,7 @@ a newer one comes. To undo it, press **Unskip** under the item there (no hotkey)
 
 Other keys: `s` stop after the current item, `r` check now (fetches metadata first), `l` type `/reload-plugins`, `o`
 show the updates' output, `b` back (from that output, or from the result to the list), `q` close; `ctrl+x tab` gives the pane the keyboard. A line above the
-prompt says when updates wait; **Hide** keeps it away until the list changes.
+prompt says when updates wait; **Hide** keeps it away until the list changes or an update is newly found vulnerable.
 
 ## What it checks
 
@@ -59,8 +59,8 @@ prompt says when updates wait; **Hide** keeps it away until the list changes.
 | winget packages, on Windows, once `winget` is in `kinds` | `winget upgrade --disable-interactivity` | `winget upgrade --id <id> --exact --accept-package-agreements --disable-interactivity` |
 | Your own checks | whatever your `checkCommand` prints | an item of a kind above, with a valid id: that kind's command; an `info` item: nothing, shown under Info |
 
-With `vulns` in `kinds`, an update that replaces a vulnerable version says how many and how bad (`2 vulns (high)`):
-see [the vulnerability scan](docs/reference.md#vulnerability-scan).
+With `vulns` in `kinds`, an update that replaces a vulnerable version says how many and how bad (`2 vulns (high)`).
+The line above the prompt and the status line count such updates (`2 vulnerable`). See [the vulnerability scan](docs/reference.md#vulnerability-scan).
 
 ## Configure
 
