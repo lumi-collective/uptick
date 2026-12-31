@@ -14,7 +14,7 @@ permissions:
 jobs:
   # Only on the weekly and the manual run: a new skills release must not turn a push red.
   skills-pin:
-    name: the pinned skills CLI is the newest
+    name: compare the skills CLI pin with the newest
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
@@ -25,9 +25,13 @@ jobs:
           pin=$(sed -nE "s/^export const SKILLS_CLI = 'skills@([^']+)'.*/\1/p" plugin/hooks/logic.ts)
           newest=$(npm view skills version)
           echo "pinned $pin, newest $newest"
-          if [ -z "$pin" ] || [ "$pin" != "$newest" ]; then
-            echo "::error::the skills CLI pin is '$pin', the newest is '$newest'"
+          if [ -z "$pin" ] || [ -z "$newest" ]; then
+            echo "::error::could not read the skills CLI pin ('$pin') or the newest version ('$newest')"
             exit 1
+          fi
+          # A warning only: skills releases about weekly, and a run that is always red hides a real failure.
+          if [ "$pin" != "$newest" ]; then
+            echo "::warning::the skills CLI pin is '$pin', the newest is '$newest'; raise it with the next release"
           fi
 
   checker:
