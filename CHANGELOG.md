@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Skill updates run the skills CLI 1.13.1; it was 1.7.4.
+
 ## 0.5.0
 
 - `o` shows the output of every update in the run, also the ones that worked. Before, it showed only a failed

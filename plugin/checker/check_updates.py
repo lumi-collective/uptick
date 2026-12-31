@@ -51,7 +51,7 @@ KINDS = ('plugin', 'skill', 'brew', 'uv', 'winget', 'vulns')
 # uv and winget are opt-in: their checks ask the package index or winget's sources on every run.
 DEFAULT_KINDS = ('plugin', 'skill', 'brew')
 # The skills CLI the mod runs, pinned (hooks/logic.ts SKILLS_CLI).
-SKILLS_CLI = 'skills@1.7.4'
+SKILLS_CLI = 'skills@1.13.1'
 # The note the pane's Skip writes into the known-broken list (hooks/logic.ts SKIP_NOTE).
 SKIP_NOTE = 'skipped in the Uptick pane'
 # The mod builds the real argv from its own templates; these are only hints in the text output.

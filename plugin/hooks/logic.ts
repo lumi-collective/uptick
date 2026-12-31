@@ -6,7 +6,7 @@ import type { CheckResult, Problem, ToolItem } from '../types'
 export const UPDATABLE = ['plugin', 'skill', 'brew', 'uv', 'winget'] as const
 
 /** The skills CLI, pinned to the release this mod was tested with (checker/check_updates.py SKILLS_CLI). */
-export const SKILLS_CLI = 'skills@1.7.4'
+export const SKILLS_CLI = 'skills@1.13.1'
 
 const PLUGIN_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}@[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
 const SKILL_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/
