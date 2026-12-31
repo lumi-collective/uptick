@@ -233,7 +233,8 @@ left out is named in one problem row, and the result and the cache still come ou
 - A skill at the root of its repository is not compared; it shows under Info with the reason. A skill installed at a
   pinned `ref` is compared at that ref, as the skills CLI does.
 - A skill whose lock entry holds a content hash is not compared. The skills CLI writes one when GitHub does not
-  answer during the install. To compare the skill again, remove it with the skills CLI and install it anew.
+  answer during the install, or when the repository is too large for GitHub's file list. In the first case, install
+  the skill again to compare it.
 - A cask that needs an administrator password fails in the pane; run `brew upgrade --cask <id>` in a
   terminal.
 - An update shows a timer, not its live output; the full output is under `o` when the run ends.

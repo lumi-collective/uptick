@@ -1083,6 +1083,7 @@ class SilentSkips(unittest.TestCase):
             return [(i['kind'], i.get('note')) for i in rep.items]
 
         self.assertEqual(items('c' * 64), [('info', 'not compared: its lock entry holds no git tree hash')])
+        self.assertEqual([kind for kind, _ in items(int('1' * 64))], ['info'])  # a number in a malformed lock
         self.assertEqual([kind for kind, _ in items('c' * 40)], ['skill'])
         self.assertEqual([kind for kind, _ in items('')], ['skill'])  # the skills CLI repairs an empty one
 

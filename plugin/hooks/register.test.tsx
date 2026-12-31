@@ -179,7 +179,7 @@ function world(
     // The proof that nothing installs unasked: an update argv before a confirm fails the test.
     expect(isUpdate(argv) && w.allowUpdates, `ran without a confirm: ${argv.join(' ')}`).toBe(true)
     if (argv.at(-1) === slow) await clock.sleep(5000)
-    if (argv.at(-1) === failing) return { value: { ...ok(''), exitCode: 1, stderr: '==> Upgrading\n\u001b[31mError:\u001b[0m Cannot write to the Cellar\n' } }
+    if (argv.at(-1) === failing) return { value: { ...ok(''), exitCode: 1, stderr: says[failing] ?? '==> Upgrading\n\u001b[31mError:\u001b[0m Cannot write to the Cellar\n' } }
     return { value: ok(says[argv.at(-1) ?? ''] ?? `updated ${argv.at(-1)}`) }
   })
   on('ui.render', ($, e) => {
@@ -1218,6 +1218,23 @@ test('a skill update that matched no installed skill is a failure, not a tick', 
   expect((await ui.find({ type: 'Text', text: /^Done/ }))?.text).toMatch(/^Done · 0 updated · 1 failed/)
   expect((await ui.find({ type: 'Text', text: /✗ code-review/ }))?.text).toContain('No installed skills found matching')
   expect(await ui.find({ type: 'Text', text: /^Next:/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('a skill update the security audit stopped says so, whatever npm prints after it', async ($, on) => {
+  const stderr =
+    'Error: [SKILLS_AUDIT_BLOCKED] Blocked due to critical security audit findings on skills.sh: code-review\n' +
+    '╰▶ fix: Review the findings. Re-run with --bypass-audit to proceed anyway.\nnpm notice\nnpm notice New major version of npm available!\nnpm notice\n'
+  const { clock, w } = world(on, { failing: 'code-review', says: { 'code-review': stderr } })
+  await start($)
+  const ui = await $.ui.mount({ ...pane(120), surface: 'terminal' })
+  await ui.press({ key: 'item:skill:code-review' })
+  await clock.advance(1000)
+  w.allowUpdates = true
+  await ui.press({ key: 'confirm' })
+  const row = (await ui.find({ type: 'Text', text: /✗ code-review/ }))?.text
+  expect(row).toContain('Blocked due to critical security audit findings')
+  expect(row).not.toContain('npm notice')
   await ui.unmount()
 })
 

@@ -296,8 +296,9 @@ async function startRun($: Engine, keys: readonly string[]) {
       const log = cleanLines(`${ran.stdout}\n${ran.stderr}`.trim(), 20_000)
       // The skills CLI exits 0 when no installed skill has the name, and uv when an exact pin holds the tool
       // (uv's bare "Nothing to upgrade" means current already): nothing was updated.
+      // A blocked audit exits 1, but its reason is not the last line: the CLI's advice and npm's notices follow it.
       const missed =
-        step.kind === 'skill' ? /No installed skills found matching.*/.exec(log)?.[0] : step.kind === 'uv' ? /hint: .* is pinned .*/.exec(log)?.[0] : undefined
+        step.kind === 'skill' ? /(?:No installed skills found matching|Blocked due to critical security audit findings).*/.exec(log)?.[0] : step.kind === 'uv' ? /hint: .* is pinned .*/.exec(log)?.[0] : undefined
       await patchStep(
         $,
         index,
