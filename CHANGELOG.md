@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - The `fetchOnOpen` setting is gone. A session start still refreshes marketplace and Homebrew metadata once a
   day, and `r` (Check now) refreshes it at once. If you had the setting on, opening the pane no longer does.
