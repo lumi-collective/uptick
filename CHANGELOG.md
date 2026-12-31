@@ -5,6 +5,8 @@
 - The `fetchOnOpen` setting is gone. A session start still refreshes marketplace and Homebrew metadata once a
   day, and `r` (Check now) refreshes it at once. If you had the setting on, opening the pane no longer does.
 - Skill updates run the skills CLI 1.13.1; it was 1.7.4.
+- A skill whose lock entry holds a content hash, not a git tree hash, now shows under Info as `not compared`. The new
+  skills CLI keeps such a hash, so the update would come back after every run.
 
 ## 0.5.0
 

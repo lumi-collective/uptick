@@ -6,7 +6,7 @@
 
 ![Uptick opens with /uptick, lists the updates by group with one flagged as vulnerable, shows the command for one, and updates all five after the confirm step](media/demo.gif)
 
-6 kinds checked, 5 updated, plus your own checks · 6 settings · 1 Python checker, standard library only · no telemetry of its own.
+6 kinds checked, 5 updated, plus your own checks · 5 settings · 1 Python checker, standard library only · no telemetry of its own.
 
 ## Install
 

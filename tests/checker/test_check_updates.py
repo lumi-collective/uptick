@@ -1067,6 +1067,25 @@ class TextOutput(unittest.TestCase):
 
 
 class SilentSkips(unittest.TestCase):
+    def test_skill_with_a_content_hash_is_a_not_compared_row(self):
+        # The skills CLI keeps a SHA-256 of the files when GitHub's tree API failed at the install: an update leaves
+        # it, so an offer would come back after every run.
+        def items(have):
+            entry = {'source': 'o/r', 'sourceType': 'github', 'skillPath': 'skills/a/SKILL.md', 'skillFolderHash': have}
+            with tempfile.TemporaryDirectory() as home:
+                os.makedirs(os.path.join(home, '.agents'))
+                with open(os.path.join(home, '.agents', '.skill-lock.json'), 'w') as f:
+                    json.dump({'skills': {'a': entry}}, f)
+                rep = cu.Report({})
+                with mock.patch.object(cu, 'HOME', home), mock.patch.object(cu.shutil, 'which', return_value='gh'), \
+                        mock.patch.object(cu, 'run', return_value=json.dumps({'a': 'b' * 40})):
+                    cu.check_skills(rep)
+            return [(i['kind'], i.get('note')) for i in rep.items]
+
+        self.assertEqual(items('c' * 64), [('info', 'not compared: its lock entry holds no git tree hash')])
+        self.assertEqual([kind for kind, _ in items('c' * 40)], ['skill'])
+        self.assertEqual([kind for kind, _ in items('')], ['skill'])  # the skills CLI repairs an empty one
+
     def test_skill_at_its_repository_root_is_a_not_compared_row(self):
         with tempfile.TemporaryDirectory() as home:
             os.makedirs(os.path.join(home, '.agents'))

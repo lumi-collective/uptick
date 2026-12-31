@@ -422,6 +422,12 @@ def check_skills(rep):
             rep.items.append({'id': skill, 'kind': 'info', 'name': skill, 'have': str(e.get('skillFolderHash', ''))[:7] or '?',
                               'latest': '?', 'note': f'{NOT_COMPARED}: the skill sits at its repository root'})
             continue
+        # A content hash (SHA-256), kept when GitHub's tree API failed at the install. An update leaves it as it is,
+        # so it would never match the tree hash and the offer would come back after every run.
+        if re.fullmatch(r'[0-9a-fA-F]{64}', str(e.get('skillFolderHash', ''))):
+            rep.items.append({'id': skill, 'kind': 'info', 'name': skill, 'have': e['skillFolderHash'][:7],
+                              'latest': '?', 'note': f'{NOT_COMPARED}: its lock entry holds no git tree hash'})
+            continue
         ref = str(e.get('ref') or '')
         key = (str(e.get('source', '')), parent, ref)
         # The lock is outside data: only a plain owner/repo, folder and ref reach the GitHub API.
