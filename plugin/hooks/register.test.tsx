@@ -304,7 +304,7 @@ test('a known-broken upstream is a note: no button, not in Update all', async ($
     expect((await ui.find({ key: 'confirm' }))?.props.variant).toBe('primary')
     expect((await ui.findAll({ type: 'Text', text: /^ {2}\d / })).map(t => t.text)).toEqual([
       '  1 claude plugin update lint-helper@community',
-      `  2 npx --yes ${SKILLS_CLI} update -g code-review`,
+      `  2 npx --yes ${SKILLS_CLI} update -g --audit code-review`,
       '  3 brew upgrade gh',
     ])
     expect((await ui.find({ type: 'Text', text: /skips/ }))?.text).toBe('  skips  example-skill (known issue), Claude Code (info)')
@@ -716,7 +716,7 @@ test('running: a progress list with the elapsed time; Stop skips what is still q
 
 test('ids are checked before they reach argv', async ($, on) => {
   expect(argvFor({ id: 'name@market', kind: 'plugin' })).toEqual(['claude', 'plugin', 'update', 'name@market'])
-  expect(argvFor({ id: 'notes-helper.v2', kind: 'skill' })).toEqual(['npx', '--yes', SKILLS_CLI, 'update', '-g', 'notes-helper.v2'])
+  expect(argvFor({ id: 'notes-helper.v2', kind: 'skill' })).toEqual(['npx', '--yes', SKILLS_CLI, 'update', '-g', '--audit', 'notes-helper.v2'])
   expect(SKILLS_CLI).toMatch(/^skills@\d+\.\d+\.\d+$/) // pinned: an exact version, never the latest
   expect(argvFor({ id: 'python@3.13', kind: 'brew' })).toEqual(['brew', 'upgrade', 'python@3.13'])
   expect(argvFor({ id: 'example/tap/widget', kind: 'brew', cask: true })).toEqual(['brew', 'upgrade', '--cask', 'example/tap/widget'])
@@ -799,19 +799,19 @@ test('Windows: the py launcher, USERPROFILE for home, npx and claude through cmd
   await ui.press({ key: 'update-all' })
   expect((await ui.findAll({ type: 'Text', text: /^ {2}\d / })).map(t => t.text)).toEqual([
     '  1 cmd.exe /d /c claude plugin update lint-helper@community',
-    `  2 cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g code-review`,
+    `  2 cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g --audit code-review`,
     '  3 brew upgrade gh',
   ])
   // cmd.exe makes these lines longer than the 64-column pane: they wrap, so the id is never cut off
   expect((await ui.findAll({ type: 'Text', text: /^ {2}\d / })).map(t => t.props.wrap)).toEqual(['wrap', 'wrap', 'wrap'])
   await ui.press({ key: 'cancel' })
   await ui.press({ key: 'item:skill:code-review' })
-  expect((await ui.find({ type: 'Text', text: /runs/ }))?.text).toBe(`  runs   cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g code-review`)
+  expect((await ui.find({ type: 'Text', text: /runs/ }))?.text).toBe(`  runs   cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g --audit code-review`)
   expect((await ui.find({ type: 'Text', text: /runs/ }))?.props.wrap).toBe('wrap')
   await clock.advance(1000)
   w.allowUpdates = true
   await ui.press({ key: 'confirm' })
-  expect(w.updates()).toEqual([['cmd.exe', '/d', '/c', 'npx', '--yes', SKILLS_CLI, 'update', '-g', 'code-review']])
+  expect(w.updates()).toEqual([['cmd.exe', '/d', '/c', 'npx', '--yes', SKILLS_CLI, 'update', '-g', '--audit', 'code-review']])
   expect(w.cwds.at(w.ran.findIndex(isUpdate))).toBe(WIN_HOME)
   await ui.unmount()
   // An npm-installed claude is a .cmd shim too; on other systems the argv runs as it is.
@@ -836,7 +836,7 @@ test('claude -p on Windows: the report shows npx and claude through cmd.exe', as
   await start($, false)
   const reply = await runCommand($)
   expect(reply.text).toContain('\n      cmd.exe /d /c claude plugin update lint-helper@community\n')
-  expect(reply.text).toContain(`\n      cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g code-review\n`)
+  expect(reply.text).toContain(`\n      cmd.exe /d /c npx --yes ${SKILLS_CLI} update -g --audit code-review\n`)
   expect(reply.text).toContain('\n      brew upgrade gh\n')
 })
 
@@ -850,7 +850,7 @@ test('claude -p: a read-only text report, nothing opens, nothing updates', async
       '  ↑ lint-helper@community 1.4.0 → 1.5.0',
       '      claude plugin update lint-helper@community',
       '  ↑ code-review a1b2c3d → e4f5a6b',
-      `      npx --yes ${SKILLS_CLI} update -g code-review`,
+      `      npx --yes ${SKILLS_CLI} update -g --audit code-review`,
       '  ↑ gh 2.81.0 → 2.82.1',
       '      brew upgrade gh',
       '  · Claude Code 2.1.306 → 2.1.310 (updates itself; new sessions get it)',
@@ -1183,7 +1183,7 @@ test('items are told apart by kind and cask: same-named ones each run their own 
   w.allowUpdates = true
   await ui.press({ key: 'confirm' })
   expect(w.updates()).toEqual([
-    ['npx', '--yes', SKILLS_CLI, 'update', '-g', 'gh'],
+    ['npx', '--yes', SKILLS_CLI, 'update', '-g', '--audit', 'gh'],
     ['brew', 'upgrade', 'gh'],
     ['brew', 'upgrade', 'example-tool'],
     ['brew', 'upgrade', '--cask', 'example-tool'],

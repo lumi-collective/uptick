@@ -36,7 +36,7 @@ desktop app on macOS or in VS Code. It does not work on claude.ai on the web or 
   first refreshes marketplace and Homebrew metadata.
 - Only after you press Update in the confirm step: one fixed command per item, built from a template and
   the item's name, which must match a strict pattern. A plugin updates through claude, a skill through
-  npx running the skills CLI (pinned to version 1.13.1), a Homebrew package through brew, a uv tool
+  npx running the skills CLI (pinned to version 1.13.1, with --audit), a Homebrew package through brew, a uv tool
   through uv tool upgrade, a winget package through winget upgrade --id with its id, --exact,
   --accept-package-agreements and --disable-interactivity, so that no prompt waits for an answer no one
   sees. It accepts no source agreement for you: a source whose agreement you have not accepted fails the
@@ -96,8 +96,10 @@ the npm registry for the newest Claude Code version on your release channel; the
 manifests; your marketplaces and Homebrew when you check now, when the daily check runs, or at a session start
 when no check has fetched for a day (tried again at a later start if the network was down); whatever your own extra check command fetches; and whatever an update you confirm
 downloads. Skill updates run with DISABLE_TELEMETRY=1 and DO_NOT_TRACK=1, which turn off the skills CLI's own
-telemetry. They also turn off the check the skills CLI makes against the security audits on skills.sh before
-an update.
+telemetry. With --audit it still asks skills.sh for the security audits of the skill, unless its repository is
+private. This sends the repository's and the skill's name. A critical finding stops the update. Any other
+finding is only a warning in the output. If skills.sh does not answer, or GitHub does not confirm that the
+repository is public, the update runs without this check.
 
 uv tools are off by default. Add uv to the kinds setting (in /config, UPTICK_KINDS for the daily check, or
 --kinds) to turn them on; uv tool list --outdated then sends the name of every uv tool to PyPI (or the

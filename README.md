@@ -53,7 +53,7 @@ prompt says when updates wait; **Hide** keeps it away until the list changes or 
 |---|---|---|
 | Claude Code | the npm registry's latest, or its stable with `autoUpdatesChannel` set to `stable`; a Homebrew install is left to the Homebrew row | nothing: it updates itself; shown under Info. With its auto-update off, the row says so, and names `claude update` when that can run |
 | Plugins | the version the plugin's marketplace advertises (a plugin in its own GitHub repo: that repo's `plugin.json`) | `claude plugin update <id>` |
-| Skills installed with the [skills CLI](https://www.npmjs.com/package/skills) | the skill's folder on GitHub (tree hash) | `npx --yes skills@1.13.1 update -g <id>` |
+| Skills installed with the [skills CLI](https://www.npmjs.com/package/skills) | the skill's folder on GitHub (tree hash) | `npx --yes skills@1.13.1 update -g --audit <id>` |
 | Homebrew formulae and casks | `brew outdated`, optionally only what your Brewfile lists | `brew upgrade <id>` (`--cask` for a cask) |
 | uv tools, once `uv` is in `kinds` | `uv tool list --outdated` | `uv tool upgrade <name>` |
 | winget packages, on Windows, once `winget` is in `kinds` | `winget upgrade --disable-interactivity` | `winget upgrade --id <id> --exact --accept-package-agreements --disable-interactivity` |
@@ -107,8 +107,10 @@ the focus.
 - whatever your `checkCommand` fetches, and, when you confirm an update, whatever that tool fetches.
 
 Uptick itself sends no telemetry. Skill updates run with `DISABLE_TELEMETRY=1` and `DO_NOT_TRACK=1`, which turn off
-the skills CLI's own. They also turn off the check the skills CLI makes against the security audits on skills.sh
-before an update.
+the skills CLI's own. With `--audit` it still asks skills.sh for the security audits of the skill, unless its repository
+is private. This sends the repository's and the skill's name. A critical finding stops the update. Any other finding
+is only a warning in the output. If skills.sh does not answer, or GitHub does not confirm that the repository is
+public, the update runs without this check.
 
 <details>
 <summary>Everything it runs, reads and passes on</summary>

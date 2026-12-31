@@ -25,7 +25,8 @@ const WINGET_ID = /^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_+-]*(\.[A-Za-z0-9_+-]+)*$
 export function argvFor(item: Pick<ToolItem, 'id' | 'kind' | 'cask'>): string[] | undefined {
   const { id, kind } = item
   if (kind === 'plugin' && PLUGIN_ID.test(id)) return ['claude', 'plugin', 'update', id]
-  if (kind === 'skill' && SKILL_ID.test(id)) return ['npx', '--yes', SKILLS_CLI, 'update', '-g', id]
+  // --audit: UPDATE_ENV's telemetry switches would also turn off the audit check, which stops a critical finding.
+  if (kind === 'skill' && SKILL_ID.test(id)) return ['npx', '--yes', SKILLS_CLI, 'update', '-g', '--audit', id]
   if (kind === 'brew' && BREW_ID.test(id)) return ['brew', 'upgrade', ...(item.cask === true ? ['--cask'] : []), id]
   if (kind === 'uv' && UV_ID.test(id)) return ['uv', 'tool', 'upgrade', id]
   // --exact: that id only, never a substring match. No prompt waits for an answer no one sees; a source's

@@ -57,7 +57,7 @@ SKIP_NOTE = 'skipped in the Uptick pane'
 # The mod builds the real argv from its own templates; these are only hints in the text output.
 HOW = {
     'plugin': 'claude plugin update {id}',
-    'skill': 'npx --yes ' + SKILLS_CLI + ' update -g {id}',
+    'skill': 'npx --yes ' + SKILLS_CLI + ' update -g --audit {id}',
     'brew': 'brew upgrade {id}',
     'uv': 'uv tool upgrade {id}',
     'winget': 'winget upgrade --id {id} --exact --accept-package-agreements --disable-interactivity',

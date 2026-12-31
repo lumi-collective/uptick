@@ -1062,7 +1062,7 @@ class TextOutput(unittest.TestCase):
     def test_skill_hint_names_the_pinned_cli(self):
         result = {'checkedAt': '2026-01-01T09:00:00+00:00', 'checked': [], 'skipped': [], 'problems': [],
                   'items': [{'id': 'example-skill', 'kind': 'skill', 'name': 'example-skill', 'have': 'a', 'latest': 'b'}]}
-        self.assertIn(f'[npx --yes {cu.SKILLS_CLI} update -g example-skill]', cu.text(result))
+        self.assertIn(f'[npx --yes {cu.SKILLS_CLI} update -g --audit example-skill]', cu.text(result))
         self.assertRegex(cu.SKILLS_CLI, r'^skills@\d+\.\d+\.\d+$')
 
 
